@@ -1,4 +1,4 @@
-# GPT Game 3D Studio 6.0.1
+# GPT Game 3D Studio 7.0.0
 
 [English](README.md) · [安装](#安装和试跑) · [制作手册](SKILL.md) · [更新记录](CHANGELOG.md)
 
@@ -33,14 +33,14 @@ mkdir -p "$HOME/game-studio-work"
 cd "$HOME/game-studio-work"
 python3 "$S/scripts/setup_studio.py" --install
 . .studio-runtime/bin/activate
-python3 "$S/scripts/factory.py" create ./demo --genre garden
+python3 "$S/scripts/factory.py" create ./demo --idea '机械蛾展翅接住星火，收翼穿过天文钟的齿环。'
 ```
 
-这条命令运行果园经营示例。打开 `demo/candidate.json` 所指目录，试玩 `index.html` 或查看 `trailer.mp4`。制作自己的游戏时，先用 `init` 创建项目。自由移动等新机制需要单独实现。
+这条命令生成三章飞行示例和 36 秒实机预告。打开 `demo/candidate.json` 所指目录，试玩 `index.html` 或查看 `trailer.mp4`。定制作品由 GPT 创作世界、机制、音频与测试。内置执行器支持飞行、三种离散玩法和自定义决策图，其他机制由 GPT 编写适配。
 
 建模可用 Blender、程序化几何体、授权素材或可选的 Tripo MCP。正式交付需两份独立评审，加权总分和七项视觉分数均须达到 9.5/10。
 
-[工作流程](references/factory.md) · [模型导入](references/assets5.md) · [画面对照](references/cinematic.md) · [验收标准](references/gate5.md) · [测试记录](references/validation.md)
+[一句创意启动](references/director7.md) · [工作流程](references/factory.md) · [模型导入](references/assets5.md) · [画面对照](references/cinematic.md) · [验收标准](references/gate5.md) · [测试记录](references/validation.md)
 
 ## 许可
 

@@ -3,6 +3,7 @@ import base64
 import collections
 import json
 import re
+import random
 
 KEYS = ['ArrowLeft','ArrowUp','ArrowRight']
 GENRES = ('slalom','duel','garden')
@@ -17,6 +18,25 @@ def sample(name, idea, chapters, assets):
         if title:b.update(title=title[1],subtitle='')
     maps=b['levels']
     b['levels']=[dict(maps[i%len(maps)]) for i in range(chapters)]
+    # Vary the actual puzzle while keeping the solver independent of its presentation.
+    rng=random.Random(idea or name)
+    used=set()
+    for i,level in enumerate(b['levels']):
+        seq=level['sequence']
+        if i>=len(maps):level['name']+=' · '+str(i+1)
+        if idea or i>=len(maps):
+            for attempt in range(160):
+                pattern=list(seq)
+                rng.shuffle(pattern)
+                if name=='slalom':pattern=[m[::-1] if rng.randrange(2) else m for m in pattern]
+                else:pattern=''.join(pattern)
+                if pattern==seq or str(pattern) in used:continue
+                level['sequence']=pattern
+                try:
+                    if plan_scenario(dict(genre=name,levels=[level]))['routes'][0]['differentInputs']:break
+                except ValueError:pass
+            else:raise ValueError('Need a new playable puzzle')
+        used.add(str(level['sequence']))
     b['seconds']=max(10,6*chapters)
     return b
 

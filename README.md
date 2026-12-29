@@ -1,4 +1,4 @@
-# GPT Game 3D Studio 6.0.1
+# GPT Game 3D Studio 7.0.0
 
 [中文说明](README.zh-CN.md) · [Install](#install-and-try-a-build) · [Skill guide](SKILL.md) · [Changelog](CHANGELOG.md)
 
@@ -33,14 +33,14 @@ mkdir -p "$HOME/game-studio-work"
 cd "$HOME/game-studio-work"
 python3 "$S/scripts/setup_studio.py" --install
 . .studio-runtime/bin/activate
-python3 "$S/scripts/factory.py" create ./demo --genre garden
+python3 "$S/scripts/factory.py" create ./demo --idea 'A mechanical moth must fold wings to fly through the clock.'
 ```
 
-This command runs the orchard example. Follow `demo/candidate.json` to play `index.html` or watch `trailer.mp4`. Start your own project with `init`. New mechanics such as free movement require custom implementation.
+This command builds a three-chapter flight demo and a 36-second in-engine trailer. Follow `demo/candidate.json` to play `index.html` or watch `trailer.mp4`. For a custom game, GPT authors the world, rules, audio and tests. The local runner supports flight, three turn-based scenarios and custom decision graphs. Other mechanics require a project adapter.
 
 Use Blender, procedural geometry, licensed models or optional Tripo MCP. For final delivery, both independent reviewers must give the weighted total and all seven visual categories at least 9.5/10.
 
-[Build guide](references/factory.md) · [Assets](references/assets5.md) · [Visual comparison](references/cinematic.md) · [Review criteria](references/gate5.md) · [Tests](references/validation.md)
+[One-sentence workflow](references/director7.md) · [Build guide](references/factory.md) · [Assets](references/assets5.md) · [Visual comparison](references/cinematic.md) · [Review criteria](references/gate5.md) · [Tests](references/validation.md)
 
 ## License
 

@@ -1,8 +1,8 @@
-# 6.0 本地生产线
+# 7.0 本地生产线
 
 ## 谁做创意，谁执行
 
-由当前 GPT 会话担任编剧与制作人，理解用户要求、编排关卡并改写所需代码。Python 不调用隐藏模型。它负责确定性生产和测试。内置[三种技术示例](scenarios.md)，分别覆盖快艇换道、回合对战和资源经营。其他操作机制应走[通用路径](director5.md)。
+由当前 GPT 会话担任编剧与制作人，理解用户要求、编排关卡并改写所需代码。Python 不调用隐藏模型。它负责确定性生产和测试。支持[连续飞行与自定义决策图](director7.md)。同时保留[三种技术示例](scenarios.md)，分别覆盖快艇换道、回合对战和资源经营。其他操作机制应走[通用路径](director5.md)。
 
 准备 Python 3.9+、Pillow 10+、NumPy、Node.js 18+、Playwright 与可运行的 Chromium。拍片需 FFmpeg，支持系统命令、STUDIO_FFMPEG 或 imageio-ffmpeg。Three.js 与 GLTFLoader、MeshoptDecoder、SkeletonUtils 已内嵌，正式游戏在支持 WebGL 2 的浏览器直接打开，无需服务端。doctor 与 replay 可按需设置 STUDIO_CHROME 和 STUDIO_PLAYWRIGHT。pilot 在 macOS 尝试本地 Playwright 浏览器缓存，默认请求 Metal。运行环境不支持时指定 STUDIO_METAL=0。
 
@@ -34,7 +34,7 @@ python3 "$S/scripts/factory.py" verify ./demo
 python3 "$S/scripts/factory.py" status ./demo
 ```
 
---genre 默认 garden，另外支持 slalom 和 duel。--idea 提取书名号中的标题，保留原始简报供 GPT 改写玩法和场景。--chapters 支持 1 到 9 关。--game-only 用于先测玩法，后续 run 去掉此项即可拍摄。
+无创意和类型参数时演示 garden。--idea 按动作词匹配 flight、slalom、duel 或 garden，保留原话，提取书名号内标题并生成路线。--genre 可显式指定。离散示例的 --chapters 支持 1 到 9 关。flight 为连续三章。--game-only 用于先测玩法，后续 run 去掉此项即可拍摄。
 
 ```sh
 python3 "$S/scripts/factory.py" create ./variant --genre slalom --idea '《潮汐》穿过礁石寻找航道' --chapters 3 --game-only
@@ -48,7 +48,7 @@ python3 "$S/scripts/factory.py" create ./variant --genre slalom --idea '《潮�
 
 pipeline.json 跟踪 plan → build → playtest → vision → tune / film → package → review → delivery。budget.attempts 默认 2、最高 5，控制构建尝试次数。maxMinutes 限制单次运行启动测试和拍摄子进程的时间，不含所有 Python 检查。targetP95 以毫秒计。超过时自动下调渲染比例和阴影分辨率，全场异常偏亮或偏暗时调整曝光。每次重新构建、回放、复查。不可修复时读失败记录，修改项目输入后再跑。不要自动抬高预算。对其他创意问题由 GPT 查图、改设计并复验。
 
-pilot.mjs 在独立浏览器上下文中用真实按键回放主路线、替代路线和失败分支，检查状态、暂停、重试、撤销、重开与触屏控件。differentInputs 仅表示操作序列不同。慢帧数据来自自动化环境，另需在目标设备上复测。
+flight.mjs 的连续输入与拍摄见[飞行预告](director7.md)。以下为离散玩法。pilot.mjs 在独立浏览器上下文中用真实按键回放主路线、替代路线和失败分支，检查状态、暂停、重试、撤销、重开与触屏控件。differentInputs 仅表示操作序列不同。慢帧数据来自自动化环境，另需在目标设备上复测。
 
 拍摄按求解路线固定 24 fps，取景点按得分和过关事件计算，机位含远景、跟拍和靠近。生成镜头表并复跑真实按键，隐藏 HUD，片尾展示标题。默认 filmHeight 为 1080，也可选 720。可选 trailer.mp3 用于独立混音，否则循环 score.mp3 并淡出。默认制作实机短片，不会自动混入全部游戏音效。检查 film.json 的切点、静帧和曝光警告，抽帧看主体，快动作逐帧复查。音乐节拍有要求时需按实际音轨调整镜头表或另剪。
 

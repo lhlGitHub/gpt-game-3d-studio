@@ -5,6 +5,7 @@ import argparse,contextlib,copy,hashlib,io,json,os,shutil,subprocess,time,zipfil
 from pathlib import Path
 from plan5 import plan,game_html,shots,A,ROOT
 from assets5 import collect
+import director7
 from genres import GENRES, sample
 from vision5 import assess,video
 from film import audit,executable
@@ -27,7 +28,7 @@ def arch(out,files):
         if z.testzip():raise ValueError('package integrity failure')
 def fingerprint(project,models,media):
     sources=[project/'brief.json',*sorted(A.rglob('*')),*sorted(TOOLS.glob('*.py')),*sorted(TOOLS.glob('*.mjs')),
-             *sorted((project/'src').glob('*')),media,project/'art-target.png',project/'trailer.mp3',project/'assets5.sqlite3',*[p for role,p in models]]
+             *sorted((project/'src').glob('*')),media,project/'effects.mp3',project/'art-target.png',project/'trailer.mp3',project/'assets5.sqlite3',*[p for role,p in models]]
     return hashlib.sha256(json.dumps([(p.name,digest(p)) for p in sources if p.is_file() and not p.name.startswith('.')]).encode()).hexdigest()[:20]
 def verify(d):
     rows=load(d/'manifest.json')
@@ -40,6 +41,8 @@ def verify(d):
     return rows
 def run(project,skipfilm,rerun):
     brief=load(project/'brief.json')
+    flight=brief['genre']=='flight'
+    planner,renderer={'flight':(director7.route,director7.render),'graph':(director7.graph_plan,director7.graph_html)}.get(brief['genre'],(plan,game_html))
     media=project/'score.mp3'
     trailer=project/'trailer.mp3'
     if not trailer.exists():trailer=media
@@ -65,7 +68,7 @@ def run(project,skipfilm,rerun):
         if remain<=0:raise TimeoutError('production time budget exhausted')
         env=dict(os.environ)
         if phase=='film':env['STUDIO_FFMPEG']=str(executable())
-        proc=subprocess.Popen(['node',TOOLS/'pilot.mjs',phase,d],env=env,start_new_session=True)
+        proc=subprocess.Popen(['node',TOOLS/('flight.mjs' if flight else 'pilot.mjs'),phase,d],env=env,start_new_session=True)
         try:
             if proc.wait(timeout=remain):raise ValueError('see '+str(d/('pilot.json' if phase=='test' else 'filming.json')))
         except BaseException:
@@ -95,9 +98,11 @@ def run(project,skipfilm,rerun):
             oracle=load(d/'plan.json')
         else:
             event('plan','running')
-            design=copy.deepcopy(brief);design['reviewVersion']=3
-            oracle=plan(design)
-            if not skipfilm:shots(oracle['routes'],seconds,brief['genre'])  # Reject impossible edit timings before starting Chromium.
+            design=copy.deepcopy(brief);design['reviewVersion']=4;design['hasScore']=media.is_file()
+            oracle=planner(design)
+            if not skipfilm:
+                if flight:director7.shots(brief)
+                else:shots(oracle['routes'],seconds,brief['genre'])
             for fix in queue.get('tuning',[]):design.update(fix)
             while True:
                 if queue['attempt']>=maxruns:
@@ -107,7 +112,7 @@ def run(project,skipfilm,rerun):
                 d.mkdir()
                 event('build','running',directory=d.name,repairs=oracle['repairs'])
                 save(d/'plan.json',oracle);save(d/'design.json',design)
-                (d/'index.html').write_text(game_html(design,project,models,media))
+                (d/'index.html').write_text(renderer(design,project,models,media))
                 event('playtest','running')
                 invoke('test',d)
                 r=load(d/'pilot.json')
@@ -127,14 +132,15 @@ def run(project,skipfilm,rerun):
             save(d/'tested.json',{str(p.relative_to(d)):digest(p) for p in d.rglob('*') if p.is_file()})
         if not skipfilm:
             event('film','running')
-            edit=shots(oracle['routes'],seconds,brief['genre']);save(d/'shots.json',edit)
+            edit=director7.shots(brief) if flight else shots(oracle['routes'],seconds,brief['genre']);save(d/'shots.json',edit)
             if trailer.exists():shutil.copyfile(trailer,d/'mix.mp3')
+            if flight and (project/'effects.mp3').is_file():shutil.copyfile(project/'effects.mp3',d/'effects.mp3')
             invoke('film',d)
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 audit(d/'trailer.mp4',24,seconds*24,trailer.exists())
             result=json.loads(output.getvalue())
             result.update(motion=video(d/'trailer.mp4'));save(d/'film.json',result)
-            if result['motion']['issues']:raise ValueError('unusable trailer')
+            if result['issues'] or result['motion']['issues'] or result['motion']['blanks_s']:raise ValueError('Inspect film.json and correct the edit before packaging')
             if design_height:=load(d/'design.json').get('filmHeight'):
                 if result['size']!=f'{design_height*16//9}x{design_height}':raise ValueError('wrong video dimensions')
         if fingerprint(project,collect(project,brief),media)!=sig.split('-')[0]:raise ValueError('input changed during build')
@@ -151,7 +157,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['init','create','run','status','rollback','verify','approve'])
     parser.add_argument('project',type=Path)
-    parser.add_argument('--genre',choices=GENRES,default='garden')
+    parser.add_argument('--genre',choices=(*GENRES,'flight'))
     parser.add_argument('--chapters',type=int,default=None)
     parser.add_argument('--idea');parser.add_argument('--build');parser.add_argument('--fresh',action='store_true')
     parser.add_argument('--game-only',action='store_true')
@@ -159,7 +165,7 @@ def main():
     if args.action in ('init','create'):
         n=3 if args.chapters is None else args.chapters
         if not 1<=n<=9:raise ValueError('expected 1..9 chapters')
-        brief=sample(args.genre,args.idea,n,A)
+        brief=director7.compose(args.idea or '机械蛾收翼',args.genre,n) if args.idea or args.genre=='flight' else sample(args.genre or 'garden',None,n,A)
         p.mkdir(parents=True,exist_ok=False)
         save(p/'brief.json',brief)
         print(p/'brief.json')

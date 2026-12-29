@@ -22,8 +22,10 @@ def form(d):
     card={'build':d.name,'manifest':digest(d/'manifest.json'),'reviewer':'',
             'blockers':[],'warningReview':'','playerExperience':'','deliveryChecked':False,
             'ratings':{k:dict(weight=w,score=None,evidence=[],observation='',polish='') for k,w in WEIGHTS.items()}}
-    if load(d/'design.json').get('reviewVersion')==3:
+    if load(d/'design.json').get('reviewVersion') in (3,4):
         card['cinematic']={key:'' for key in CHECKS}
+    if load(d/'design.json').get('reviewVersion')==4:
+        card['playtest']={key:'' for key in ('firstInput','mistake','recovery','alternative','finalBeat','audio')}
     return card
 
 def consider(project,d,review,check_inputs=True):
@@ -47,12 +49,12 @@ def consider(project,d,review,check_inputs=True):
         raise ValueError('Missing play and delivery review')
     if not isinstance(review['blockers'],list) or review['blockers']:raise ValueError('Resolve blockers first')
     version=load(d/'design.json').get('reviewVersion',1)
-    if version not in (1,2,3):raise ValueError('Unsupported review version')
+    if version not in (1,2,3,4):raise ValueError('Unsupported review version')
     v2=version>=2
     cards=review['ratings']
     score=grade(cards)
     media=set()
-    if version==3:
+    if version>=3:
         if 'art-review.jpg' not in rows:
             raise ValueError('Missing art target. Add art-target.png to the project and rebuild.')
         media.add(str(d/'art-review.jpg'))
@@ -62,6 +64,15 @@ def consider(project,d,review,check_inputs=True):
         if len({notes[k].strip().casefold() for k in CHECKS})!=len(CHECKS):
             raise ValueError('Use distinct cinematic observations')
 
+    if version==4:
+        play=review.get('playtest',{})
+        required=form(d)['playtest']
+        if not isinstance(play,dict) or any(not isinstance(play.get(k),str) or not play[k].strip() for k in required):
+            raise ValueError('Missing independent playtest notes')
+        if len({play[k].strip().casefold() for k in required})!=len(required):
+            raise ValueError('Record distinct playtest observations')
+        if '-full-' in d.name and (not film or load(d/'filming.json')['status']!='verified'):
+            raise ValueError('Missing verified film')
     for k,card in cards.items():
         files=card['evidence']
         if card['weight']!=WEIGHTS[k] or not card['observation'].strip() or (v2 and not card['polish'].strip()) or not files or not isinstance(files,list):
@@ -84,7 +95,7 @@ def consider(project,d,review,check_inputs=True):
         os.chdir(d)
         validate_evidence(sorted(media))
     finally:os.chdir(pwd)
-    visual_ok=version!=3 or all(Decimal(str(cards[k]['score']))>=MINIMUM for k in VISUAL)
+    visual_ok=version<3 or all(Decimal(str(cards[k]['score']))>=MINIMUM for k in VISUAL)
     return dict(build=d.name,score=str(score),minimum=str(MINIMUM),passed=score>=MINIMUM and visual_ok,
                 subjective=True,priorities=sorted([k for k in WEIGHTS if cards[k]['score']<9.5],
                 key=lambda k:WEIGHTS[k]*(10-cards[k]['score']),reverse=True))
@@ -99,16 +110,18 @@ def adjudicate(project,d,primary,second,check_inputs=True):
         all(primary['ratings'][k]['observation'].strip()==second['ratings'][k]['observation'].strip() for k in WEIGHTS)):
         raise ValueError('Independent observations required')
     b=consider(project,d,second,check_inputs)
-    if load(d/'design.json').get('reviewVersion')==3 and all(
+    if load(d/'design.json').get('reviewVersion') in (3,4) and all(
             primary['cinematic'][k].strip().casefold()==second['cinematic'][k].strip().casefold() for k in CHECKS):
         raise ValueError('Independent cinematic observations required')
+    if load(d/'design.json').get('reviewVersion')==4 and primary['playtest']==second['playtest']:
+        raise ValueError('Independent playtest observations required')
     scores=[Decimal(r['score']) for r in (a,b)]
     return dict(build=d.name,score=str(min(scores)),minimum=str(MINIMUM),
                 passed=all(r['passed'] for r in (a,b)),subjective=True,
                 reviews=[a,b],priorities=list(dict.fromkeys(a['priorities']+b['priorities'])))
 
 def certificate_report(project,d,certificate):
-    if load(d/'design.json').get('reviewVersion') in (2,3) or 'independent' in certificate:
+    if load(d/'design.json').get('reviewVersion') in (2,3,4) or 'independent' in certificate:
         report=adjudicate(project,d,certificate['card'],certificate.get('independent'),False)
     else:
         report=consider(project,d,certificate['card'],False)

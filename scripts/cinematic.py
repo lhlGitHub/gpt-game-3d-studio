@@ -13,14 +13,22 @@ def compare(project, build):
         return
     if target.is_symlink() or not target.is_file():
         raise ValueError('Use a regular project-local art-target.png')
-    images = [target, build/'captures/level-0.png', build/'captures/moved-0.png']
-    board = Image.new('RGB',(1920,404),'#102332')
+    levels=sorted((build/'captures').glob('level-*.png'))
+    if not levels:raise ValueError('Missing level captures')
+    images=[]
+    labels=[]
+    for frame in levels:
+        n=frame.stem.split('-')[-1]
+        images.extend((target,frame,frame.with_name('moved-'+n+'.png')))
+        labels.extend(('ART TARGET','CHAPTER '+str(int(n)+1),'AFTER INPUT'))
+    board = Image.new('RGB',(1920,404*len(levels)),'#102332')
     draw = ImageDraw.Draw(board)
-    for i, (src, title) in enumerate(zip(images,('ART TARGET','OPENING','AFTER INPUT'))):
+    for i, (src, title) in enumerate(zip(images,labels)):
+        y,x = divmod(i,3)
         img = _open(src)
         if _metrics(_pixels(img.copy()))['blank']:
             raise ValueError('Empty art comparison image: '+src.name)
         fitted = ImageOps.contain(img,(624,352),Image.Resampling.LANCZOS)
-        board.paste(fitted,(i*640+(640-fitted.width)//2,42+(352-fitted.height)//2))
-        draw.text((i*640+12,12),title,fill='#F5E9C9',font_size=18)
+        board.paste(fitted,(x*640+(640-fitted.width)//2,y*404+42+(352-fitted.height)//2))
+        draw.text((x*640+12,y*404+12),title,fill='#F5E9C9',font_size=18)
     board.save(build/'art-review.jpg',quality=92)

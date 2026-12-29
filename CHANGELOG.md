@@ -1,5 +1,12 @@
 # GPT Game 3D Studio
 
+## 7.0.0
+
+- 将[《拾迹之旅》的制作经验](references/tracebound.md)转成动作、接触、恢复和结局测试。新增连续飞行、自定义决策图求解和逐章画面对照。
+- 飞行预告支持按接触点剪辑及事件混音。双评审增加首次操作、失误、恢复、路线选择、结局与声音的独立记录。
+
+Flight adds articulated animation, continuous controls, checkpoint recovery and event-timed filming. A decision graph adapter, chapter-by-chapter art comparisons and playtest observations extend the production workflow.
+
 ## 6.0.1
 
 - [《拾迹之旅》](https://tracebound.world/)为唯一参考作品。分发包保留三种技术示例，外部 GLB 可直接接入快艇、对战角色和风车。

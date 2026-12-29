@@ -161,6 +161,24 @@ class Gate(unittest.TestCase):
         for r in (self.a,self.b):
             r['cinematic']={k:r['reviewer']+' '+k for k in CHECKS}
 
+    def test_independent_player_notes(self):
+        self.cinematic_fixture()
+        save(self.d/'design.json',dict(reviewVersion=4))
+        manifest=load(self.d/'manifest.json')
+        manifest['design.json']=digest(self.d/'design.json')
+        save(self.d/'manifest.json',manifest)
+        for card in (self.a,self.b):
+            card['manifest']=digest(self.d/'manifest.json')
+        with self.assertRaisesRegex(ValueError,'Missing independent playtest'):
+            adjudicate(self.p,self.d,self.a,self.b)
+        self.a['playtest']=self.b['playtest']={key:key for key in form(self.d)['playtest']}
+        with self.assertRaisesRegex(ValueError,'Independent playtest observations'):
+            adjudicate(self.p,self.d,self.a,self.b)
+        self.b['playtest']={key:'second-'+key for key in form(self.d)['playtest']}
+        self.assertTrue(adjudicate(self.p,self.d,self.a,self.b)['passed'])
+        self.b['ratings']['motion']['score']=9.49
+        self.assertFalse(adjudicate(self.p,self.d,self.a,self.b)['passed'])
+
     def test_visual_floor_beats_high_average(self):
         self.cinematic_fixture()
         report=adjudicate(self.p,self.d,self.a,self.b)

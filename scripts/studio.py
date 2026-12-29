@@ -54,7 +54,7 @@ def doctor():
     if not browser or not browser.get('playwright'):missing.append('Playwright (STUDIO_PLAYWRIGHT)')
     if not browser or not browser.get('chromium'):missing.append('Chromium (STUDIO_CHROME)')
     if not ff:missing.append('FFmpeg (STUDIO_FFMPEG or imageio-ffmpeg)')
-    emit(dict(version='6.0.1',ready=not missing,missing=missing,skills=found,browser_files=browser,ffmpeg=ff,
+    emit(dict(version='7.0.0',ready=not missing,missing=missing,skills=found,browser_files=browser,ffmpeg=ff,
               runtime_only=['Tripo MCP','image_gen','Sound','Vercel']))
 
 

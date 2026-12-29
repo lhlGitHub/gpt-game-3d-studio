@@ -34,7 +34,7 @@ route.json 示例，按游戏真实按键和可见选择器改写。没有加载
 
 ## 旧版研究评分和性能
 
-以下 score 命令仅用于旧版 0–3 对照。最终交付使用 [6.0 双评审](gate5.md)。
+以下 score 命令仅用于旧版 0–3 对照。最终交付使用 [7.0 双评审](gate5.md)。
 
 ```sh
 python3 "$S/scripts/studio.py" score > review-new.json

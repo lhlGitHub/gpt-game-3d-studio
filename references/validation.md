@@ -1,31 +1,16 @@
-# 6.0.1 技术验证
+# 7.0 技术验证
 
-[《拾迹之旅》](https://tracebound.world/)是此前独立制作的参考作品。以下结果验证 Skill 的技术能力，未给游戏补打分数。
-
-## 本地复现
-
-按[安装说明](../README.zh-CN.md)设置 S、准备依赖并激活环境。在同一工作目录执行以下命令。
+按[安装说明](../README.zh-CN.md)设置 S、准备依赖并激活环境。在工作目录运行以下命令。
 
 ```sh
 OUT="$(mktemp -d)"
 python3 -m unittest discover -s "$S/tests"
-python3 "$S/tests/smoke.py" "$OUT" --genres slalom duel --game-only
-python3 "$S/tests/smoke.py" "$OUT" --genres garden
-python3 "$S/scripts/review_pack.py" "$OUT/garden" "$OUT/peer"
+python3 "$S/tests/smoke.py" "$OUT" --genres slalom duel garden --game-only
+python3 "$S/scripts/factory.py" create "$OUT/flight" --idea '机械蛾在天文钟里展翅接住星火，收翼穿过齿环，最后点燃太阳。'
+python3 "$S/scripts/factory.py" create "$OUT/inverted" --idea '机械蛾惧光竞速，必须收翼避光。' --game-only
 ```
 
-## 验证结果
-
-- 12 项测试覆盖镜头时序、三种场景规则、GLB 插槽、文本与音轨、可选 Tripo 交接、评分边界、目标图缺失与变化、复核材料隔离和重复观察。评分样本为临时合成数据。
-- macOS 本地 Chromium 的回放记录如下。每种玩法使用独立 Python 规则检查成功、失败、撤销、重试、触屏和重新开始。所有未评审的示例均被阻止进入正式交付。
-
-| 机制 | 关卡 | 回放步数 | 断言 |
-|---|---:|---:|---:|
-| slalom | 3 | 56 | 83 |
-| duel | 3 | 62 | 89 |
-| garden | 3 | 81 | 108 |
-
-- 果园的实机短片为 1920×1080，24 fps，共 432 帧。另用本地生成的静态 GLB 替换 mill 插槽，单关完成 21 步回放与目标图对照，未调用外部建模服务。
-- 若要检查对照图，在 init 之后、run 之前将允许评审查看的基准图保存为项目的 art-target.png，再用 review_pack.py 检查 review/art-review.jpg。该对照图只供本地复核，游戏 ZIP 不含目标图。
-
-模拟视口无法涵盖真机性能，技术检查不能代替玩家体验、美术评审或外部资产授权核验。
+- 单元测试覆盖路线可解性、相反动作、输入歧义、事件时间、资源变更、评审隔离和分数边界。测试中的评分数据为合成样本。
+- 已在 macOS Chromium 回放三种离散机制。飞行测试从正常入口检查键盘和暂停，另以可控时间步检查三章共 24 个目标、误操作、重试、章节恢复、结局与双指输入。对照项目切换到相反姿势规则并改变速度，再次通过路线检查。
+- 飞行成片按 1920×1080、24 fps 输出 864 帧。制作时另加授权音频和美术目标图。上方命令生成静音技术样片。要生成逐章画面对照，先使用 init，放入 art-target.png 后再 run。
+- 触摸与横竖屏使用模拟视口。帧间隔仅代表测试环境。检查结果不代表其他设备、题材或美术质量。独立评审见[交付要求](gate5.md)。

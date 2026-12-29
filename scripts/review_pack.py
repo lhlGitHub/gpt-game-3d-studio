@@ -33,7 +33,7 @@ def prepare(project,out,baseline=None):
     references=Path(__file__).resolve().parents[1]/'references'
     for title in ('quality.md','gate5.md','cinematic.md'):
         shutil.copyfile(references/title,packet/title)
-    (packet/'START.md').write_text('打开 index.html 试玩。先记录第一次犹豫和一次失败恢复，再看成片与截图。6.0 项目按 cinematic.md 对照 art-review.jpg，缺图时标记为候选。按 quality.md 和 gate5.md 填写 review.json，保留构建号与证据相对路径。\n',encoding='utf-8')
+    (packet/'START.md').write_text('打开 index.html 试玩。先记录第一次犹豫和一次失败恢复，再看成片与截图。按 cinematic.md 对照 art-review.jpg，缺图时标记为候选。按 quality.md 和 gate5.md 填写 review.json 和 playtest 六项实测观察，保留构建号与证据相对路径。\n',encoding='utf-8')
     if baseline:
         blind(other/'captures',d/'captures',out/'comparison')
         print('Blind pass first:',out/'comparison'/'sheets')
