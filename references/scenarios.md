@@ -8,18 +8,17 @@
 
 ## 从玩家决策选择模板
 
-四种模板都在 3D 空间渲染。每个关卡有独立的 Python 预期状态与浏览器操作验证。后面三种是决策型短篇，按一次前进一步，可停下来考虑。不要以名称替代对动作和胜负条件的判断。
+三种模板都在 3D 空间渲染。每个关卡有独立的 Python 预期状态与浏览器操作验证。这些是决策型短篇，按一次前进一步，可停下来考虑。不要以名称替代对动作和胜负条件的判断。
 
 | --genre | 示例 | 玩家决定什么 | 文件 |
 |---|---|---|---|
-| sky | 云端邮局 | 先取哪封信，何时改变桥面 | [基础关卡](../assets/sky/sample.json) |
 | slalom | 逐浪航标 | 何时换道、是否冒险取星 | [快艇关卡](../assets/scenarios/slalom.json) |
 | duel | 铸火擂台 | 格挡、反击或修复，何时消耗蓄力 | [对战关卡](../assets/scenarios/duel.json) |
 | garden | 风车果园 | 在水量、成熟和市场时机之间取舍 | [果园关卡](../assets/scenarios/garden.json) |
 
 ## 让创意进入规则
 
-使用 `factory.py init PROJECT --genre garden` 先生成设计，再写入用户的标题、简报、结局、关卡名称、目标和故事。给每关可选的 caption 编写不剧透字幕。三种新模板可将 assets/scenarios 中的 scenario.js、scenario.html 复制到 PROJECT/src 修改。输入模型与渲染层分离，规则变化时需一起修改 Python 预期逻辑或提供新的验证适配。避免预期逻辑从浏览器读取“正确答案”。新模板暂不自动套用邮局的 GLB 角色。默认三关，扩展到更多关时会循环使用基础布局，需重写关卡再交付。
+使用 `factory.py init PROJECT --genre garden` 先生成设计，再写入用户的标题、简报、结局、关卡名称、目标和故事。给每关可选的 caption 编写不剧透字幕。可将 assets/scenarios 中的 scenario.js、scenario.html 复制到 PROJECT/src 修改。输入模型与渲染层分离，规则变化时需一起修改 Python 预期逻辑或提供新的验证适配。避免预期逻辑从浏览器读取“正确答案”。本地 GLB 插槽见[模型来源](assets5.md)。默认三关，扩展到更多关时会循环使用基础布局，需重写关卡再交付。
 
 ## 动作与验收
 

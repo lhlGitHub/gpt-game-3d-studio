@@ -13,27 +13,27 @@ from factory import load,save,digest,verify,fingerprint
 from gate5 import form,grade,run_gate,certificate_report,adjudicate
 from genres import sample,GENRES
 from cinematic import compare,VISUAL,CHECKS
-from plan5 import plan,shots,starter,A,game_html
+from plan5 import plan,shots,A,game_html
 from review_pack import prepare
 from tripo_handoff import audit
 
 class Plans(unittest.TestCase):
     def test_story_and_film(self):
         for seed in range(12):
-            b=starter('《远灯》'+str(seed),1+seed%9)
+            b=sample(GENRES[seed%3],'《远灯》'+str(seed),1+seed%9,A)
             paths=plan(b)['routes']
-            movie=shots(paths,b['seconds'])
+            movie=shots(paths,b['seconds'],b['genre'])
             self.assertEqual(movie[0]['first'],0)
             self.assertEqual(movie[-1]['end'],24*b['seconds'])
             self.assertTrue(all(x['end']==y['first'] for x,y in zip(movie,movie[1:])))
             self.assertLess(movie[-1]['triggers'][-1]['contact'],movie[-1]['end']-42)
             self.assertEqual(len([s for s in movie if s['final']]),len(paths))
             self.assertEqual(sum(len(s['keys']) for s in movie),sum(len(p['path']) for p in paths))
-            self.assertNotIn('九封',str(b))
+            self.assertEqual(b['title'],'远灯')
         with self.assertRaises(ValueError):shots(paths,3)
 
     def test_other_genres(self):
-        for name in GENRES[1:]:
+        for name in GENRES:
             b=sample(name,'《示例》',3,A)
             paths=plan(b)['routes']
             self.assertEqual(len(paths),3)
@@ -46,7 +46,7 @@ class Plans(unittest.TestCase):
 
     def test_storyboard_matches_input(self):
         for name in GENRES:
-            b=load(A/'sky/sample.json') if name=='sky' else sample(name,None,3,A)
+            b=sample(name,None,3,A)
             paths=plan(b)['routes']
             movie=shots(paths,b.get('seconds',30),name)
             for i,route in enumerate(paths):
@@ -62,19 +62,22 @@ class Plans(unittest.TestCase):
                         self.assertLess(e['frame'],e['contact'])
                         self.assertLess(e['contact'],group[-1]['end'])
 
-    def test_repair(self):
-        b=load(A/'sky/sample.json')
-        b['levels'][0]['rows']=['S.*L','....','....']
-        with self.assertRaises(ValueError):plan(b,False)
-        self.assertEqual(len(plan(b)['repairs']),1)
-        b['levels'][0]['rows']=['S*L','   ','   ']
-        self.assertEqual(plan(b)['routes'][0]['par'],2)
+    def test_model_roles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp)
+            model=d/'example.glb'
+            model.write_bytes(b'fixture')
+            for g,r in [('slalom','boat'),('duel','fighter'),('duel','opponent'),('garden','mill')]:
+                b=sample(g,None,1,A)
+                self.assertIn('Zml4dHVyZQ==',game_html(b,d,[(r,model)],d/'score.mp3'))
+                with self.assertRaisesRegex(ValueError,'role does not match'):
+                    game_html(b,d,[('mill' if g!='garden' else 'boat',model)],d/'score.mp3')
 
     def test_custom_script_text_and_audio(self):
         with tempfile.TemporaryDirectory() as tmp:
             d=Path(tmp)
             for name in GENRES:
-                b=load(A/'sky/sample.json') if name=='sky' else sample(name,None,1,A)
+                b=sample(name,None,1,A)
                 b['title']='</script><img src=x>'
                 plan(b)
                 html=game_html(b,d,[],d/'score.mp3')
@@ -87,11 +90,11 @@ class Plans(unittest.TestCase):
            'conversion':{'task':dict(status='success',task_type='export_model',task_id='b',export_id='c')},
            'download':{'export':dict(format='glb',source_model_id='a',task_id='b',export_id='c',download_url='private')}}
         with patch('tripo_handoff.validate',return_value=(None,dict(triangles=40,sha256='mock',extensions=[]))):
-            self.assertNotIn('private',str(audit(Path('.'),'a.glb','beacon',50,p)))
+            self.assertNotIn('private',str(audit(Path('.'),'a.glb','mill',50,p)))
             for key in ('source_model_id','task_id','export_id','format'):
                 bad=copy.deepcopy(p)
                 bad['download']['export'][key]='wrong'
-                with self.assertRaises(ValueError):audit(Path('.'),'a.glb','beacon',50,bad)
+                with self.assertRaises(ValueError):audit(Path('.'),'a.glb','mill',50,bad)
 
 class Gate(unittest.TestCase):
     def setUp(self):

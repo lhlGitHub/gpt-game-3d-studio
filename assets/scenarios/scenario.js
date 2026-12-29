@@ -1,6 +1,36 @@
 // Fixed decision windows keep touch controls and deterministic input replays in sync.
 const $=q=>document.querySelector(q), film=location.search.includes('studio-film')
 const race=game.genre==='slalom', duel=game.genre==='duel'
+const imported=new Map(), loader=new window.StudioKit.GLTFLoader()
+loader.setMeshoptDecoder(window.StudioKit.MeshoptDecoder)
+for(const [role,encoded] of Object.entries(game.models||{})){
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+ const gltf=await loader.parseAsync(bytes.buffer,'')
+ const root=gltf.scene
+ const bounds=new T.Box3().setFromObject(root)
+ const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
+ const span=Math.max(size.x,size.y,size.z)
+ if(!Number.isFinite(span)||span<=0)throw Error('Invalid model bounds for '+role)
+ const pivot=new T.Group()
+ root.position.sub(new T.Vector3(center.x,bounds.min.y,center.z))
+ pivot.add(root)
+ pivot.scale.setScalar(({boat:2.65,fighter:2.55,opponent:2.55,mill:4.9})[role]/span)
+ root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
+ imported.set(role,{pivot,clips:gltf.animations})
+}
+let mixers=[]
+function replaceModel(parent,role){
+ const model=imported.get(role)
+ if(!model)return
+ parent.clear()
+ const instance=window.StudioKit.clone(model.pivot)
+ parent.add(instance)
+ if(model.clips.length){
+  const mixer=new T.AnimationMixer(instance.children[0])
+  mixer.clipAction(model.clips[0]).play()
+  mixers.push(mixer)
+ }
+}
 const keys=['ArrowLeft','ArrowUp','ArrowRight']
 const labels=race?['左转','直行','右转']:duel?['格挡','反击','修复']:['蓄水','浇灌','采收']
 const rules=race?'看下一排航标选航道。星标得分，碰礁损失一点船体。':
@@ -64,10 +94,11 @@ function knight(x,color){
  return g
 }
 function build(){
+ mixers=[]
  if(scene){for(const x of [...shapes.values(),...materials.values()])x.dispose();scene.traverse(o=>o.isLight&&o.dispose?.())}
  scene=new T.Scene();shapes=new Map();materials=new Map()
- const sky=race?0x9de7ef:duel?0x514360:0xf9cf91
- scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,25,48)
+ const backdrop=race?0x9de7ef:duel?0x514360:0xf9cf91
+ scene.background=new T.Color(backdrop);scene.fog=new T.Fog(backdrop,25,48)
  scene.add(new T.HemisphereLight(0xfffbef,0x7993ba,1.68))
  const sun=new T.DirectionalLight(0xffe6be,2.38)
  sun.position.set(-5,12,6);sun.castShadow=true;sun.shadow.mapSize.setScalar(game.shadow||1024)
@@ -99,6 +130,7 @@ function build(){
   piece(player,1,iron,0,1.44,-.15,.048,.77,.048)
   box(player,gold,.22,1.73,-.15,.49,.25,.06)
   for(const s of [-1,1])box(player,0xc3fffb,.58*s,.058,1.43,.17,.1,1.66).rotation.y=.24*s
+  replaceModel(player,'boat')
   track=level.sequence.map(row=>{
    const g=group()
    for(let j=0;j<3;j++){
@@ -124,6 +156,7 @@ function build(){
   }
   for(const r of [2.4,8.5])piece(scene,5,gold,0,.1,0,r,r,.25).rotation.x=Math.PI/2
   player=knight(-2.39,teal);other=knight(2.39,red)
+  replaceModel(player,'fighter');replaceModel(other,'opponent')
   player.rotation.y=.98;other.rotation.y=-.98
   flash=piece(scene,4,0xffdf8f,0,1.74,0,1,1,1)
  }else{
@@ -139,6 +172,7 @@ function build(){
   for(let i=0;i<4;i++){let g=group(0,0,0,wind);g.rotation.z=Math.PI*i/2
    box(g,0x71412e,0,.96,0,.096,2.17,.16);box(g,white,.24,1.3,0,.42,1.55,.09)}
   piece(wind,2,gold,0,0,.14,.55,.55,.55)
+  replaceModel(mill,'mill')
   crops=[]
   for(let j=0;j<3;j++){
    box(scene,0x75442d,1.21,.25,j*1.72-1.28,5.95,.36,1.39)
@@ -211,6 +245,7 @@ function command(key){
 function render(dt,shot){
  if(mode!=='pause'){
   t+=dt
+  for(const mixer of mixers)mixer.update(dt)
   if(busy){
    busy=Math.max(0,busy-dt)
    if(!busy){

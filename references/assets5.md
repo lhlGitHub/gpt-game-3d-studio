@@ -15,15 +15,15 @@
 先核对素材来源与可用范围。在 brief.json 的 assets 列表写入以下结构，文件相对项目目录。不要在同一角色上同时使用直接条目和队列结果。
 
 ```json
-[{"role":"courier","file":"models/post.glb","animated":true,"faces":60000}]
+[{"role":"fighter","file":"models/fighter.glb","animated":true,"faces":60000}]
 ```
 
-空岛模板的预设插槽为 courier、letter、beacon，各一个。其他模板需在场景代码中接入。可带 sha256 固定文件版本。若需记录素材指纹，可改用队列本地导入。只用本地素材时 budget.credits 可为 0。
+快艇支持 boat，对战支持 fighter 和 opponent，果园支持 mill。每个插槽只接受一个 GLB。引擎沿最大轴等比缩放、底部对齐，若有动画默认循环第一段。使用自己的项目时需调整尺寸、轴向、动作切换和接触。可带 sha256 固定文件版本。若需记录素材指纹，可改用队列本地导入。只用本地素材时 budget.credits 可为 0。
 
 ```sh
 asset5() { python3 "$S/scripts/assets5.py" --project . "$@"; }
-asset5 declare local-post --intent '已授权邮差模型 v1' --cost 0 --role courier --animated --faces 60000
-asset5 accept local-post models/post.glb
+asset5 declare local-fighter --intent '已授权角色模型 v1' --cost 0 --role fighter --animated --faces 60000
+asset5 accept local-fighter models/fighter.glb
 asset5 status
 ```
 
@@ -35,8 +35,8 @@ accept 会调用 inspect_glb.py，检查 GLB 容器、内嵌二进制、网格�
 2. 核对上传授权、生成操作和费用。brief.json 的 budget.credits 是项目累计本地预算上限，默认 0。budget.assetConcurrency 默认 1，实际并发还受服务限制。每一步用 --cost 声明已知的保守整数额度。成本不明不能按零处理。预算字段不等于付费授权或服务端限额。下面示例变量由宿主按实际情况提供，只有最终交付 GLB 的操作填 --role。
 
 ```sh
-asset5 declare make-1 --tool tripo_image_to_model --intent '已确认的邮差输入图版本 1' --cost "$MAKE_COST"
-asset5 declare export-1 --after make-1 --tool tripo_export_model --intent '导出游戏版 v1' --cost "$EXPORT_COST" --role courier
+asset5 declare make-1 --tool tripo_image_to_model --intent '已确认的角色输入图版本 1' --cost "$MAKE_COST"
+asset5 declare export-1 --after make-1 --tool tripo_export_model --intent '导出游戏版 v1' --cost "$EXPORT_COST" --role fighter
 asset5 reserve make-1 --approved "$APPROVAL_REF"
 ```
 
@@ -53,7 +53,7 @@ asset5 reserve export-1 --approved "$APPROVAL_REF"
 ```sh
 asset5 record export-1 "$EXPORT_TASK_ID"
 asset5 finish export-1 --charge "$EXPORT_ACTUAL" --result "$EXPORT_ID"
-asset5 accept export-1 models/post.glb
+asset5 accept export-1 models/fighter.glb
 ```
 
 ## Tripo 任务的中断、失败与替换
@@ -63,9 +63,7 @@ asset5 accept export-1 models/post.glb
 - 已完成但不合格的最终资产用 `asset5 retire export-1 --reason '骨骼朝向错误'` 留痕，已付费用保留。提交新 ID 替换。默认必选的角色缺失会阻止构建。--optional 可用于明确准许回退的角色。
 - assets5.sqlite3 保存任务及预算。与项目一起保留，排除在发布包之外。只记录非敏感引用，不保存密钥、临时下载链接或私有提示词。多项目与多个账号间的额度由宿主另行核对。
 
-## 5.1 可选集成验证示例
-
-一次测试资产走过 text_to_model、get_model_task、export_model、get_model_task、get_model_export、下载、GLB 检查、运行时解码和进塔实测。使用 HD 标准档，申请 12,000 面，导出 1,024 纹理。该样本是静态红顶塔。角色绑定、动作烘焙和重定向仍要单独验证。
+## 可选的任务核验
 
 文本建模输入使用 prompt_text、family、model_version、texture 和稳定的 idempotency_key。各项允许值以当前工具定义为准。提交返回 submit 只说明已进入生成阶段。即使进度显示 99%，也要等到 success 并读取 model_ids。若响应丢失，先用原 creation_tool 和原 key 调用 tripo_get_model_task_by_idempotency_key。导出使用 source_model_id 和独立的幂等键。成功后传 export_id 给 tripo_get_model_export。临时链接失效时重新查询原导出。
 
@@ -82,7 +80,7 @@ asset5 accept export-1 models/post.glb
 ```
 
 ```sh
-python3 "$S/scripts/tripo_handoff.py" . models/tower.glb --role beacon --faces 12000 < "$LOCAL_RECEIPT"
+python3 "$S/scripts/tripo_handoff.py" . models/mill.glb --role mill --faces 12000 < "$LOCAL_RECEIPT"
 ```
 
 查看验收结果再加载进实际机位。沿移动路线看脚底与遮挡，点选模型本身和落点，检查到达后是否仍能分辨角色。不要把私人模型、签名链接或原始任务响应附到公开示例。

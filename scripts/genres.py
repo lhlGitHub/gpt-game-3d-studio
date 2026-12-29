@@ -5,10 +5,10 @@ import json
 import re
 
 KEYS = ['ArrowLeft','ArrowUp','ArrowRight']
-GENRES = ('sky','slalom','duel','garden')
+GENRES = ('slalom','duel','garden')
 
 def sample(name, idea, chapters, assets):
-    if name not in GENRES[1:] or not 1<=chapters<=9:
+    if name not in GENRES or not 1<=chapters<=9:
         raise ValueError('unknown scenario or chapter count')
     b=json.loads((assets/'scenarios'/(name+'.json')).read_text())
     if idea:
@@ -80,7 +80,7 @@ def search(g,l,order,goal='won',efficient=True):
 
 def plan_scenario(b):
     g=b['genre']
-    if g not in GENRES[1:] or not 1<=len(b['levels'])<=9:raise ValueError('invalid scenario')
+    if g not in GENRES or not 1<=len(b['levels'])<=9:raise ValueError('invalid scenario')
     routes=[]
     for l in b['levels']:
         seq=l['sequence']
@@ -95,8 +95,10 @@ def plan_scenario(b):
     return dict(routes=routes,repairs=[])
 
 def scenario_html(b,project,models,media,A):
-    if models:raise ValueError('SkyKit GLB roles need a matching scene adapter')
+    roles={'slalom':{'boat'},'duel':{'fighter','opponent'},'garden':{'mill'}}
+    if any(role not in roles[b['genre']] for role,_ in models):raise ValueError('Asset role does not match scene')
     data={k:b[k] for k in ('title','subtitle','genre','levels','filmHeight','dpr','shadow','exposure','ending') if k in b}
+    data['models']={role:base64.b64encode(path.read_bytes()).decode() for role,path in models}
     if media.exists():data['music']='data:audio/mpeg;base64,'+base64.b64encode(media.read_bytes()).decode()
     def source(name):
         p=project/'src'/name

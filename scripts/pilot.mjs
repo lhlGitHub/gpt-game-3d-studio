@@ -1,4 +1,4 @@
-/** Browser player for SkyKit. The level oracle is produced by a separate Python solver. */
+/** Browser player for the scene adapters. The level oracle is produced by a separate Python solver. */
 import {chromium, chrome, mac} from './browser.mjs'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -25,56 +25,6 @@ const state=()=>page.evaluate(()=>window.studioState())
 const press=k=>page.keyboard.press(k)
 const shot=name=>page.screenshot({path:join(dir,'captures',name+'.png')})
 const wait=async()=>await page.waitForFunction(()=>!window.studioState().busy)
-const eq=(a,b)=>a.x===b.x&&a.z===b.z&&a.open===b.open&&String([...a.got].sort())===String([...b.got].sort())
-async function play(variant){
- page=await open()
- for(const [i,route] of routes.entries()){
-  let init=await state(),rows=brief.levels[i].rows
-  const path=route[variant],k=path[0].key
-  check(init.stage===i&&init.mode==='play'&&rows[init.z][init.x]==='S'&&!init.got.length,'spawn '+i)
-  if(variant==='path'){
-   await shot('level-'+i)
-   await press('h')
-   check((await page.locator('#notice').textContent()).endsWith(({ArrowRight:'→',ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓'})[k]),'hint direction '+i)
-   await press('Escape');const paused=await state();await press(k);await page.waitForTimeout(140)
-   const hold=await state()
-   check(hold.mode==='pause'&&hold.time===paused.time&&eq(hold,init),'pause freezes '+i)
-   await press('Escape')
-   const bad=Object.entries({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowRight:[1,0],ArrowLeft:[-1,0]}).find(([, [x,z]])=>'. =L'.includes(rows[init.z+z]?.[init.x+x]||' '))
-   if(bad){await press(bad[0]);await wait();check(eq(await state(),init),'collision '+i)}
-   await press(k);await wait();check(eq(await state(),path[0]),'valid movement '+i)
-   await page.waitForTimeout(1400);await shot('moved-'+i);await press('z');check(eq(await state(),init),'undo '+i)
-   await press(k);await wait();await press('r');check(eq(await state(),init),'retry '+i)
-   if(i){await page.reload();await page.waitForFunction(()=>!!window.studioState);check((await state()).stage===i,'resume checkpoint '+i)}
-   await page.evaluate(()=>{window.times=[];let last;const f=n=>{if(last)window.times.push(n-last);last=n;requestAnimationFrame(f)};requestAnimationFrame(f)})
-  }
-  for(const [j,expected] of path.entries()){
-   await press(expected.key);await wait()
-   const actual=await state()
-   check(eq(actual,expected)&&actual.stage===i&&actual.steps===j+1,'step '+i+'/'+j+' '+expected.tile+' '+variant)
-   if(variant==='alternative'&&['*','!'].includes(expected.tile)){
-    await press('z')
-    const rewind=await state()
-    check(eq(rewind,path[j-1]||init)&&rewind.steps===j,'undo '+expected.tile+' '+i+'/'+j)
-    await press(expected.key);await wait()
-    check(eq(await state(),expected),'redo '+expected.tile+' '+i+'/'+j)
-   }
-   report.steps++
-  }
-  const done=await state()
-  check(done.mode===(i===routes.length-1?'end':'chapter')&&done.total===done.got.length,'delivered '+i)
-  if(variant==='path'){
-   await page.waitForTimeout(430)
-   const v=await page.evaluate(()=>window.times.slice().sort((a,b)=>a-b))
-   check(v.length>1&&done.draws>0&&done.triangles>0,'render '+i)
-   report.levels.push({stage:i,steps:done.steps,differentPickupOrder:route.differentPickupOrder,draws:done.draws,triangles:done.triangles,ms95:+v[Math.ceil(v.length*.95)-1].toFixed(2),frames:v.length})
-   await shot('delivered-'+i)
-  }
-  await press('Enter')
- }
- check((await state()).stage===0&&(await state()).mode==='play','restart after ending')
- await page.close()
-}
 async function scenarios(){
  page=await open()
  const match=async (v,n,m)=>{
@@ -110,26 +60,18 @@ async function scenarios(){
 }
 async function smallScreen(){
  page=await open(false,true)
- const sky=!brief.genre||brief.genre==='sky'
  const first=routes[0].path[0].key
- const pad=k=>page.locator(sky?'[data-k="'+k+'"]':'[data-key="'+k+'"]')
+ const pad=k=>page.locator('[data-key="'+k+'"]')
  const tap=async k=>{await pad(k).tap();await wait()}
  await tap(first)
  check((await state()).steps===1,'320x568 touch move')
- if(sky)await tap('h')
  await page.waitForTimeout(225);await shot('portrait')
  await tap('z');check((await state()).steps===0,'320x568 undo')
  await tap(first);await tap('r')
  check((await state()).mode==='play'&&(await state()).steps===0,'320x568 restart')
- if(sky){
-  await page.tap('#sound');check(await page.locator('#sound').getAttribute('data-muted')==='true','mobile mute')
-  await page.reload();await page.waitForFunction(()=>!!window.studioState)
-  check(await page.locator('#sound').getAttribute('data-muted')==='true','mute restore')
- }
  await page.setViewportSize({width:844,height:390});await page.waitForTimeout(180)
  await shot('landscape')
- if(sky)await page.tap('#pause')
- else await tap('Escape')
+ await tap('Escape')
  check((await state()).mode==='pause','landscape pause')
  await page.tap('#go');check((await state()).mode==='play','landscape resume')
  await page.close()
@@ -163,9 +105,8 @@ async function shoot(){
 try{
  if(job==='test'){
   mkdirSync(join(dir,'captures'),{recursive:true})
-  if(brief.genre&&brief.genre!=='sky')await scenarios()
-  else{await play('path');await play('alternative')}
-  if(brief.genre)await smallScreen()
+  await scenarios()
+  await smallScreen()
  }else if(job==='film')await shoot()
  else throw Error('test or film required')
 }catch(e){

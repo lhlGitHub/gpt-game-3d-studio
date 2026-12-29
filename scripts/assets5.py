@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from inspect_glb import inspect
 
-ROLES = ('courier', 'letter', 'beacon')
+ROLES = ('boat', 'fighter', 'opponent', 'mill')
 DB = 'assets5.sqlite3'
 ACTIVE = ('reserved', 'submitted')
 

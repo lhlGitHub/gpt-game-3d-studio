@@ -1,6 +1,6 @@
 ---
 name: gpt-game-3d-studio
-description: "GPT Game 3D Studio 6.0。制作、续做或复盘原创 3D 游戏。从剧本与美术参考、3D 资产制作与整合到 Three.js 实现、浏览器实测、实机预告、独立评审和返工。内置空岛路线解谜、快艇绕礁、回合对战和果园经营。单件模型、孤立 Bug 和单纯视频剪辑优先使用专项技能。"
+description: "GPT Game 3D Studio 6.0。制作、续做或复盘原创 3D 游戏。从剧本与美术参考、3D 资产制作与整合到 Three.js 实现、浏览器实测、实机预告、独立评审和返工。仅以《拾迹之旅》为品质参考。单件模型、孤立 Bug 和单纯视频剪辑优先使用专项技能。"
 ---
 
 # GPT Game 3D Studio 6.0 · Cinematic Edition
@@ -18,7 +18,7 @@ description: "GPT Game 3D Studio 6.0。制作、续做或复盘原创 3D 游戏�
 ## 选择路径
 
 1. **接续项目**。找出项目规则、稳定版本、启动命令、存档与交付包。检查 pipeline.json、current.json 和工作记录。恢复资产任务后再考虑新提交。用[工具手册](references/tools.md)检查证据与版本。保留现有玩法和引擎。
-2. **匹配模板**。读取[生产线](references/factory.md)和[四种玩法](references/scenarios.md)。用当前 Skill 目录作为 S，在项目工作目录先运行 `python3 "$S/scripts/setup_studio.py"`。若缺依赖，使用可用的项目环境或按安装说明在隔离目录补齐。GPT 根据创意编写 brief.json、改项目 src、运行 factory.py、检查实机表现和迭代，避免只换标题。先验证最小可玩循环，再铺设关卡。
+2. **匹配模板**。读取[生产线](references/factory.md)和[三种技术示例](references/scenarios.md)。用当前 Skill 目录作为 S，在项目工作目录先运行 `python3 "$S/scripts/setup_studio.py"`。若缺依赖，使用可用的项目环境或按安装说明在隔离目录补齐。GPT 根据创意编写 brief.json、改项目 src、运行 factory.py、检查实机表现和迭代，避免只换标题。先验证最小可玩循环，再铺设关卡。
 3. **其他玩法**。读取[通用制作规则](references/director5.md)与[集成表](references/integrations.md)。编写匹配的场景、机制、独立预期状态、操作回放和拍摄适配。不可把离散换道说成实时物理赛车，或把三项经营决策说成开放世界。
 
 ## 生产与复核

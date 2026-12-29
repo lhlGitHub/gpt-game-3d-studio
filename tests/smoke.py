@@ -29,7 +29,7 @@ def run(dest,genre,game_only):
 if __name__=='__main__':
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument('dest',type=Path)
-    a.add_argument('--genres',nargs='+',default=['sky','slalom','duel','garden'])
+    a.add_argument('--genres',nargs='+',default=['slalom','duel','garden'])
     a.add_argument('--game-only',action='store_true')
     ns=a.parse_args()
     ns.dest.mkdir(exist_ok=True,parents=True)

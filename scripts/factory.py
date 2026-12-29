@@ -1,9 +1,9 @@
-"""Resumable local build, playtest, shoot and delivery runner for the bundled SkyKit."""
+"""Resumable local build, playtest, shoot and delivery runner for the bundled scenarios."""
 import sys
 sys.dont_write_bytecode=True
 import argparse,contextlib,copy,hashlib,io,json,os,shutil,subprocess,time,zipfile,signal,uuid
 from pathlib import Path
-from plan5 import plan,game_html,starter,shots,A,ROOT
+from plan5 import plan,game_html,shots,A,ROOT
 from assets5 import collect
 from genres import GENRES, sample
 from vision5 import assess,video
@@ -96,8 +96,8 @@ def run(project,skipfilm,rerun):
         else:
             event('plan','running')
             design=copy.deepcopy(brief);design['reviewVersion']=3
-            oracle=plan(design,brief.get('repair',True))
-            if not skipfilm:shots(oracle['routes'],seconds,brief.get('genre','sky'))  # Reject impossible edit timings before starting Chromium.
+            oracle=plan(design)
+            if not skipfilm:shots(oracle['routes'],seconds,brief['genre'])  # Reject impossible edit timings before starting Chromium.
             for fix in queue.get('tuning',[]):design.update(fix)
             while True:
                 if queue['attempt']>=maxruns:
@@ -127,7 +127,7 @@ def run(project,skipfilm,rerun):
             save(d/'tested.json',{str(p.relative_to(d)):digest(p) for p in d.rglob('*') if p.is_file()})
         if not skipfilm:
             event('film','running')
-            edit=shots(oracle['routes'],seconds,brief.get('genre','sky'));save(d/'shots.json',edit)
+            edit=shots(oracle['routes'],seconds,brief['genre']);save(d/'shots.json',edit)
             if trailer.exists():shutil.copyfile(trailer,d/'mix.mp3')
             invoke('film',d)
             with contextlib.redirect_stdout(io.StringIO()) as output:
@@ -151,7 +151,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['init','create','run','status','rollback','verify','approve'])
     parser.add_argument('project',type=Path)
-    parser.add_argument('--genre',choices=GENRES,default='sky')
+    parser.add_argument('--genre',choices=GENRES,default='garden')
     parser.add_argument('--chapters',type=int,default=None)
     parser.add_argument('--idea');parser.add_argument('--build');parser.add_argument('--fresh',action='store_true')
     parser.add_argument('--game-only',action='store_true')
@@ -159,15 +159,7 @@ def main():
     if args.action in ('init','create'):
         n=3 if args.chapters is None else args.chapters
         if not 1<=n<=9:raise ValueError('expected 1..9 chapters')
-        if args.genre!='sky':
-            brief=sample(args.genre,args.idea,n,A)
-        elif args.idea:brief=starter(args.idea,n)
-        else:
-            brief=load(A/'sky/sample.json')
-            if n>3:brief=starter(brief['idea'],n)
-            elif n<3:
-                brief['levels']=brief['levels'][:n]
-                for lev in brief['levels']:lev['caption']=lev['name']
+        brief=sample(args.genre,args.idea,n,A)
         p.mkdir(parents=True,exist_ok=False)
         save(p/'brief.json',brief)
         print(p/'brief.json')
