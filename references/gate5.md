@@ -1,11 +1,18 @@
-# 细节打磨与交付硬门槛
+# 细节打磨，9.5 分以上再返回
 
-**9.5 分以上再返回。** 对游戏最终交付用十进制原始加权总分 ≥ 9.5/10 判定，9.499 判为不通过。任何不足都要写明，不因完成轮数、制作时间或自动通关加分。脚本负责核验和计算，审美、叙事和趣味性由有实际证据的评审承担。GPT 在会话中执行这项工作，不把填表和打磨转给用户。
+对于最终游戏，两位评审各自对[九项品质](quality.md)按 0–10 分填写实证。总分以十进制原始加权结果计算，采用两份总分中较低的一份。9.499 不通过。9 代表核心体验完整、细节仍有可定位缺陷。9.5 代表关键细节、运动与异常操作经过复核，符合本项目交付目标。10 仅适用于证据覆盖充分、未发现可见缺陷的维度。任何阻断都优先于总分。分数属于主观判断。
 
-1. 运行生产线后打开 candidate.json 指向的游戏和同版本 captures、pilot.json、visual.json、shots.json、film.json、trailer.mp4。看第一屏、每关行动与完成、重试、最拥挤的位置、最快镜头及片尾。缺少要求的素材或机位时先补。长流程另看实际操作时长、导航和卡点。
-2. 按[九维评审](quality.md)逐项填 reviews/构建ID.json。保留 build 和 manifest。这里用 0–10 分，9 是主体验完整但可定位细节仍有不足，9.5 是关键细节、运动、交互和异常路径复核后可交付，10 只给未发现可见缺陷且证据覆盖充分的单项。旧工具的 0–3 分仅作研究性对照，不能放行。
-3. 每项填写 score、具体 observation、后续 polish、evidence 数组。只填该构建下相对路径。美术项引用真实 captures/level-0.png、captures/moved-0.png 等，反馈和稳定性引用 pilot.json，动作有片时引用 trailer.mp4。写清 playerExperience 观察了什么，reviewer 记录真实评审者身份类型，warningReview 对应每个警告。blockers 保留卡关、输入失效、缺失要求、丢档、明显穿模、授权问题和未解决退化。完成复核才将 deliveryChecked 设为 true。保留不同版本的判断与理由。
-4. 执行 factory.py approve 项目目录。分数不足或证据缺失则退出非零，不更新 current.json。按 result.json 中的影响顺序定位问题，在项目 src 或 brief.json 修正，重新 run。新候选重新评审，并抽查其他关卡。只改分数不能代替修复。需要比较时按 vision5.md 生成匿名 A/B 对照，避免只挑最好的一帧。
-5. 通过后执行 factory.py verify 项目目录，再从 current.json 交付。回滚只选择仍完整且曾通过同一门槛的版本。其他引擎沿用相同标准，编写对应状态与媒体证据适配。没有真实依据时不得虚构分数、评审者或真人反馈。
+1. 运行后检查 candidate.json。查看该构建的游戏、每关操作前后帧、成功与失败画面、竖横屏、pilot.json、visual.json。有片时看 shots.json、film.json、实际成片和音轨。分清场景切换与错误跳变。发现缺项应补证据并重新构建。
+2. 制作人或首位评审填 reviews/ID.json。第二位评审使用独立玩家、审阅者或获授权的独立模型会话。涉及委派时遵循宿主权限。不要向第二位评审透露首评结果或期望分数，不要自己换名重复填表。真实说明评审身份类型。没有独立评审可用时保留候选。脚本只能检查记录是否不同，无法证明身份或判断真实独立性。
+3. 在项目目录外生成第二份材料。只提供 review 子目录和九项量表。需要 A/B 对照时传入同一工程的另一构建 ID。先只给 comparison/sheets，收回分项观察后再提供 review。comparison/key.json 留给组织者。对比图随机打乱左右位置，配对前检查地图与机位。避免向外部服务发送未获授权的项目内容。
 
-本规则拦截游戏最终交付。用户主动要求的原型、工作中进度、技能安装、诊断和未达标报告须明确标注范围。确实因预算、授权或技术阻断不能继续时保留候选和待修清单，只报告实情，不把候选冒充合格作品。分数是评审判断，自动证据检查无法独立保证审美或防止恶意虚假陈述。
+```sh
+python3 "$S/scripts/review_pack.py" ./post ./peer-packet
+# 有旧构建时，可改用全新的输出目录
+python3 "$S/scripts/review_pack.py" ./post ./peer-compare --baseline "$OLD_BUILD"
+```
+
+4. 第二位评审填写 review/review.json。把该文件存到项目 reviews/ID.independent.json。保留构建号、manifest 摘要及各项权重。两份表都要有 reviewer、playerExperience、deliveryChecked、blockers 和各项 score、observation、polish、evidence。有警告时写 warningReview。polish 写清已修复内容或剩余限制。使用构建下真实相对路径。美术项引用 PNG，反馈和稳定性引用 pilot.json，动作有片时引用 trailer.mp4。总证据需含开场和移动后截图。缺失需求、穿模、卡关、输入失效、未授权资产和进度损坏列为阻断。
+5. 执行 `factory.py approve ./post`。失败时按 reviews/ID.result.json 的原因或优先级，修正 brief.json 或 src，重新 run，再分别复核新版本。通过后执行 `factory.py verify ./post`，核对 current.json 所指产物。历史 5.0 已放行证书沿用当时规则，新构建使用双评审。其他引擎也要收集等价证据，专用脚本不会自动支持外部工程。
+
+测试、诊断、用户主动要求的原型和制作进度请如实标识。达到预算或外部条件受阻时记录原因，禁止用合成评审放行真实作品。

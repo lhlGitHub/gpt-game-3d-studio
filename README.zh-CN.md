@@ -1,62 +1,46 @@
-# GPT Game 3D Studio
+# GPT Game 3D Studio 5.1
 
-**一个创意，一个 GPT，一整座 3D 游戏工作室。**
+[English](README.md) · [更新记录](CHANGELOG.md) · [云端邮局制作复盘](references/skypost.md) · [验证记录](references/validation.md)
 
-[English](README.md) · [Skill 入口](SKILL.md) · [本地生产线](references/factory.md) · [交付评审](references/gate5.md)
+一个让 GPT 在 Codex 里制作原创 3D 游戏的 Skill。你给出一句创意，GPT 负责剧本、场景、美术参考、代码和迭代。配套工具在本机解关、操作浏览器、检查画面，并用同一构建的实机画面剪出预告。
 
-**5.0 测试版**，面向 Codex 的原创 3D 游戏制作 Skill。GPT 负责剧本、关卡、美术方向与代码，配套工具负责路线求解、实机测试、画面检查、宣传片录制和本地打包。
+> 用 $gpt-game-3d-studio 做一款三关空岛解谜。邮差在第一站学会收信，第二站遇到会落下的桥，最后发现收件人就是自己。转折要由一次投递触发。只用程序化模型，不调用付费服务。验证触控和失败恢复，拍 30 秒实机预告。按 9.5 分双评审标准打磨，缺独立复核时保留候选。全部留在本地。
 
-## 从一句话开始
+## 从玩家的决定选模板
 
-安装后在新的 Codex 会话里试试这段提示词。
+| 云端邮局 · `sky` | 逐浪航标 · `slalom` |
+| --- | --- |
+| ![空岛地图与送信路线](docs/sky.jpg) | ![海面航道、礁石与星标](docs/slalom.jpg) |
+| 为了取齐信件，什么时候应该踩下开关？ | 这一排应该避开礁石，还是冒险多拿一颗星？ |
+| **铸火擂台 · `duel`** | **风车果园 · `garden`** |
+| ![对战与蓄力](docs/duel.jpg) | ![果树与风车](docs/garden.jpg) |
+| 用格挡积攒力量，还是抓住破绽反击？ | 现在采收，还是等到高价日？ |
 
-> 用 $gpt-game-3d-studio 制作一款三座浮岛的送信解谜游戏。第二关教会玩家使用铜开关，最后一封信的收件人要出人意料。用程序化模型，实测全部关卡，录制 30 秒实机预告。只在本地制作，不使用付费服务。
+以上为通用模板实机截图。后三种按回合推进。实时物理、自由战斗或其他引擎需要 GPT 另写机制、测试与拍摄适配。[玩法设计](references/scenarios.md) · [自定义项目](references/director5.md)
 
-## 安装
+## 安装和试跑
 
-准备 Git、Python 3.9 及以上版本、Node.js 18 及以上版本和 npm。以下命令适用于 macOS 或 Linux 终端。
+需要 Git、Python 3.9+（含 venv）、Node.js 18+、npm 和支持 WebGL 2 的 Chromium。以下命令用于 macOS 或 Linux。首次安装需联网下载依赖和浏览器。指定 STUDIO_CHROME 可复用现有 Chromium。
 
 ```sh
 S="${CODEX_HOME:-$HOME/.codex}/skills/gpt-game-3d-studio"
-git clone https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
+git clone --branch v5.1.0 --depth 1 https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
+mkdir -p "$HOME/game-studio-work"
+cd "$HOME/game-studio-work"
+python3 "$S/scripts/setup_studio.py" --install
+. .studio-runtime/bin/activate
+python3 "$S/scripts/factory.py" create ./post --genre sky
 ```
 
-在单独的工作目录安装本地制作工具。启动 Codex 时使用已激活的 Python 环境。
+已有同名 Git 安装时，先确认本地改动已保存，再在该目录执行 `git fetch origin tag v5.1.0` 和 `git switch --detach v5.1.0`，跳过 clone。重新启动 Codex 后可用上方提示词。在同一工作目录中使用脚本，新终端需重新激活环境。
 
-```sh
-mkdir -p "$HOME/skypost-work"
-cd "$HOME/skypost-work"
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r "$S/requirements.txt"
-npm install --no-save playwright
-npx playwright install chromium
-python3 "$S/scripts/studio.py" doctor
-```
+- **查看候选**　打开 `post/candidate.json` 所指的 `post/builds/<ID>/`。双击 index.html 试玩，查看 game.zip、trailer.mp4、shots.json、pilot.json 和 captures。未提供音轨时预告静音。
+- **改做自己的游戏**　用 `init ./mygame --genre garden` 代替上面的 `create ./post --genre sky`，让 GPT 改写 brief.json 和项目 src，再运行 `python3 "$S/scripts/factory.py" run ./mygame`。已有项目也用 run。单独验证玩法可加 `--game-only`。[生产与恢复](references/factory.md)
+- **用高精度模型**　连接 Tripo MCP，确认预算后生成并导出 GLB。核对来源、面数、纹理、比例与游戏内遮挡。空岛模板有预设模型插槽，其他模板需单独接入。无需云服务即可试跑四种模板。[素材工作流](references/assets5.md)
+- **正式交付**　用 `python3 "$S/scripts/review_pack.py" ./post ./peer-packet` 生成不含首评分数的复核材料。按[九项量表](references/quality.md)和[双评审规则](references/gate5.md)完成两份评审，依次执行 approve 和 verify。两人各自加权分都须达到 **9.5/10**，且不能存在阻断。脚本无法证明评审者身份或代替玩家判断。
 
-浏览器需要支持 WebGL 2。Python 依赖中已包含 FFmpeg 提供程序。环境检查有误时，可用 `STUDIO_CHROME`、`STUDIO_PLAYWRIGHT`、`STUDIO_FFMPEG` 指定本机浏览器、模块入口或编码器路径。
+## 复盘与许可
 
-## 验证安装
+[《拾迹之旅》的 11 项实验](references/tracebound.md)讲解动作、接触和反馈。[《云端邮局》的 10 条经验](references/skypost.md)从误触开关、撤销丢状态、窄屏按钮消失等问题出发，给出复测路线和镜头检查方法。[工具与 MCP 对照表](references/integrations.md)列出可选集成。
 
-在同一终端执行以下命令。首次运行时请让脚本创建新的 `demo` 目录。
-
-```sh
-python3 "$S/scripts/factory.py" init demo
-python3 "$S/scripts/factory.py" run demo
-python3 "$S/scripts/factory.py" status demo
-```
-
-打开 `demo/candidate.json` 指向的游戏。对应构建目录中还有离线包、实机宣传片、操作截图和测试记录。默认示例无需云端生成服务。要让预告有声，请在构建前提供有权分发的 `demo/score.mp3`。
-
-## 这个版本有哪些能力
-
-- **可运行的示例**　SkyKit 收录《云端邮局》的基础模板，含收集、机关、升降桥、寻路提示、撤销和最短路线挑战。独立打磨的最终游戏、配乐及宣传片未随 Skill 发布。
-- **玩法适配**　GPT 在会话中理解创意并编写项目。命令行的 `--idea` 只提取标题和生成种子。动作、赛车等其他玩法需要补充专用实现和测试。
-- **工具接入**　可以使用程序化模型或导入本地 GLB。Tripo MCP、参考图生成和 Sound 需要宿主提供工具及相应授权。本地资产队列管理预算与验收，云端调用由宿主执行。
-- **质量门槛**　完成测试后停在候选状态。GPT 查看证据并填写九项评审，综合分达到 9.5/10 且无阻断，才能通过 `approve` 和 `verify`。以 `demo/current.json` 指向的构建为准。审美与趣味性包含主观判断。
-
-## 继续阅读
-
-[剧本与参考图](references/story-art.md) · [《拾迹之旅》11 项实战经验](references/tracebound.md) · [其他玩法](references/director5.md) · [Tripo 与 GLB](references/assets5.md) · [实测与拍片](references/playtest-film.md) · [九项评分](references/quality.md)
-
-内置 Three.js 与 Meshoptimizer 解码器保留[第三方许可声明](assets/THREE-LICENSE.txt)。该声明适用于相应组件。使用自备模型、图片和音乐前，请确认其分发权限。
+原创代码与文档采用 [MIT](LICENSE)。允许修改和商用，分发时保留版权与许可声明。[Three.js 与 Meshoptimizer 声明](assets/THREE-LICENSE.txt)随包保留。仓库不含私人项目成品、账号素材或原声。外部模型、音乐和服务按各自条款使用。

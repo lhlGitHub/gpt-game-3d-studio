@@ -42,7 +42,19 @@ def doctor():
         ff=shutil.which(executable())
     except (ImportError,RuntimeError):
         ff=None
-    emit(dict(version='5.0.0-beta.1',skills=found,browser_files=browser,ffmpeg=ff,
+    missing=[]
+    for module,minimum,label in [('PIL',(10,0),'Pillow>=10'),('numpy',(1,24),'numpy>=1.24')]:
+        try:
+            v=__import__(module).__version__
+            if tuple(map(int,v.split('.')[:2]))<minimum:missing.append(label)
+        except (ImportError,ValueError,OSError):missing.append(label)
+    try:
+        if int(subprocess.check_output(['node','-p','process.versions.node.split(".")[0]']))<18:missing.append('Node.js>=18')
+    except (OSError,ValueError,subprocess.CalledProcessError):missing.append('Node.js>=18')
+    if not browser or not browser.get('playwright'):missing.append('Playwright (STUDIO_PLAYWRIGHT)')
+    if not browser or not browser.get('chromium'):missing.append('Chromium (STUDIO_CHROME)')
+    if not ff:missing.append('FFmpeg (STUDIO_FFMPEG or imageio-ffmpeg)')
+    emit(dict(version='5.1.0',ready=not missing,missing=missing,skills=found,browser_files=browser,ffmpeg=ff,
               runtime_only=['Tripo MCP','image_gen','Sound','Vercel']))
 
 

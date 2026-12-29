@@ -32,7 +32,9 @@ route.json 示例，按游戏真实按键和可见选择器改写。没有加载
 
 也支持 ["click","#play"]、["text","#status","通过"]、["drag",460,230,100,230]、["reload"]。wait 单位为毫秒。用真实 UI 文本或角色状态验证结果，纯 Canvas 需逐张查看，replayed 只表明输入序列运行完。quality 和 mode 仅标记，实际画质、路线由入口与操作决定。video 为 true 时另存无声浏览器录像，性能另跑。timeout 是单次等待毫秒数。可指定 STUDIO_PLAYWRIGHT 为模块入口、STUDIO_CHROME 为浏览器执行文件。macOS 上已验证可用的 Metal 环境可用 STUDIO_METAL=1。--probe 只检查文件。
 
-## 评审和性能
+## 旧版研究评分和性能
+
+以下 score 命令仅用于旧版 0–3 对照。最终交付使用 [5.1 双评审](gate5.md)。
 
 ```sh
 python3 "$S/scripts/studio.py" score > review-new.json

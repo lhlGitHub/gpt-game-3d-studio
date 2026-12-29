@@ -7,11 +7,13 @@ import {pathToFileURL} from 'node:url'
 
 const local = createRequire(resolve('package.json'))
 const skill = createRequire(import.meta.url)
+const runtime = resolve('.studio-runtime/node_modules/playwright/index.mjs')
 const home = homedir()
 const bundled = join(home, '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs')
 function findPlaywright() {
   const override = process.env.STUDIO_PLAYWRIGHT
   if (override) return local.resolve(override)
+  if (existsSync(runtime)) return runtime
   for (const resolver of [local, skill]) {
     for (const name of ['playwright', '@playwright/test']) {
       try { return resolver.resolve(name) } catch {}

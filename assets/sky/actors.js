@@ -7,7 +7,8 @@ function forge(T){
   const finishes=[
     new T.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.09}),
     new T.MeshStandardMaterial({vertexColors:true,roughness:.29,metalness:.47}),
-    new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
+    new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}),
+    new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0})
   ]
   function part(parent,name,x=0,y=0,z=0){
     const g=new T.Group()
@@ -42,7 +43,7 @@ function forge(T){
       for(const [k,v] of [['position',p],['normal',n],['color',c]])geo.setAttribute(k,new T.Float32BufferAttribute(v,3))
       geo.setIndex(i)
       const surface=new T.Mesh(geo,m)
-      surface.name=g.name+['.enamel','.metal','.light'][finishes.indexOf(m)]
+      surface.name=g.name+['.enamel','.metal','.light','.cloth'][finishes.indexOf(m)]
       surface.receiveShadow=surface.castShadow=m!==finishes[2];g.add(surface)
     }
     return g
@@ -136,13 +137,13 @@ export function courier(T){
     plate(shin,amber,0,-.169,.145,.165,.083,.086,.036)
     boots.push(seal(thigh));knees.push(seal(shin))
   }
-  drum(body,scarlet,0,.34,0,.251,.254,.118,0)
+  drum(body,scarlet,0,.34,0,.251,.254,.118,3)
   bead(body,0xff4230,.156,.329,.15,.113,.083,.088)
   const tail=part(body,'Silk scarf',.123,.337,-.173)
-  plate(tail,scarlet,0,.004,-.163,.169,.053,.359,.025)
+  plate(tail,scarlet,0,.004,-.163,.169,.053,.359,.025,3)
   const tip=part(tail,'Hem',0,0,-.328)
-  plate(tip,0xf33320,0,0,-.137,.163,.046,.289,.019)
-  plate(tip,0xffb33e,0,0,-.209,.162,.048,.03,.014)
+  plate(tip,0xf33320,0,0,-.137,.163,.046,.289,.019,3)
+  plate(tip,0xffb33e,0,0,-.209,.162,.048,.03,.014,3)
   seal(tip);seal(tail);seal(body)
   // Keep the stance foot on the ground through pitch and toe-off.
   // Search only sole vertices in shin-local space, never world-space scene bounds.

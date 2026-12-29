@@ -29,6 +29,15 @@ def solve(rows,reverse=False):
     return None
 
 def plan(brief,repair=True):
+    if not isinstance(brief.get('title'),str) or not brief['title'].strip():raise ValueError('title required')
+    if not isinstance(brief.get('subtitle',''),str):raise ValueError('subtitle must be text')
+    brief.setdefault('subtitle','')
+    brief.setdefault('ending','完成')
+    brief.setdefault('seed',1)
+    if brief.get('filmHeight',1080) not in (720,1080):raise ValueError('filmHeight must be 720 or 1080')
+    if brief.get('genre','sky')!='sky':
+        from genres import plan_scenario
+        return plan_scenario(brief)
     levels=brief['levels']
     if not 1<=len(levels)<=9:raise ValueError('1 to 9 chapters')
     routes=[];repairs=[]
@@ -67,7 +76,10 @@ def plan(brief,repair=True):
     return dict(routes=routes,repairs=repairs)
 
 def game_html(brief,project,models,media):
-    data={k:brief[k] for k in ('title','subtitle','levels','ending','seed','exposure','dpr','shadow') if k in brief}
+    if brief.get('genre','sky')!='sky':
+        from genres import scenario_html
+        return scenario_html(brief,project,models,media,A)
+    data={k:brief[k] for k in ('title','subtitle','levels','ending','seed','exposure','dpr','shadow','filmHeight') if k in brief}
     data['id']=hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:14]
     data['embedded']={role:base64.b64encode(p.read_bytes()).decode() for role,p in models}
     if media.exists():data['music']='data:audio/mpeg;base64,'+base64.b64encode(media.read_bytes()).decode()
@@ -92,7 +104,7 @@ def starter(idea,chapters=3):
     data['seed']=int(hashlib.sha256(idea.encode()).hexdigest()[:8],16)
     rng=random.Random(data['seed'])
     named=re.search('《([^》]{1,14})》',idea)
-    if named:data['title']=named[1]
+    if named:data['title']=named[1];data['subtitle']=''
     result=[]
     for i in range(chapters):
         base=data['levels'][i%3]
@@ -107,13 +119,27 @@ def starter(idea,chapters=3):
             if path and (best is None or len(path)>best[0]):best=(len(path),fresh)
         if not best:raise ValueError('No valid layout')
         loc=['雨后花园','夕照渡口','蓝夜回廊','种子图书馆','旧日船坞','织星台','北境花房','珊瑚塔','极光港'][i]
-        result.append(dict(base,name=loc,rows=best[1],hint=base['hint'] if i%3 else '收集发光的信件，抵达红顶信塔。',
+        result.append(dict(base,name=loc,caption=loc,rows=best[1],hint=base['hint'] if i%3 else '收集发光的信件，抵达红顶信塔。',
                            message='信号从下一座岛传来。还有 '+str(chapters-i-1)+' 站。'))
     data['levels']=result
-    data['seconds']=max(30,12*chapters)
+    data['seconds']=max(30,12*chapters,(sum(len(solve(l['rows']))*8+30 for l in result)+71)//24)
     return data
 
-def shots(routes,seconds):
+def lens(genre,i,j,final,last):
+    """Start/end yaw, pitch, zoom, subject weight and look-at height for one shot."""
+    if genre!='sky':
+        return {
+            'slalom':[(.02,.16,.75,.66,1.04,1.15,.18,.28),(-.22,-.06,.53,.7,1.45,1.25,.78,.42),(.18,.03,.68,.49,1.2,1.56,.74,.36)],
+            'duel':[(.41,.2,.53,.42,1.02,1.28,0,1.12),(-.25,.05,.31,.4,1.61,1.49,.18,1.28),(.06,.32,.45,.28,1.25,1.65,.23,1.25)],
+            'garden':[(.62,.35,.72,.56,1,1.15,0,1.05),(-.21,.06,.52,.76,1.52,1.41,.6,1.06),(.16,.5,.68,.46,1.33,1.54,.45,1.21)]
+        }[genre][j]
+    if i==0 and j==0:return (.28,.7,.205,.48,4.75,2.1,1,.95)
+    if last:return (.71,.83,.47,.29,2.16,3.98,1,1.2)
+    if final:return (.59,.22,.46,.32,1.56,2.57,.96,1.3) if i%2 else (.67,.26,.56,.39,1.32,2.15,.84,1.22)
+    if j==0:return (.07,.45,.69,.52,1,1.26,.19,.16) if i%2 else (.55,.29,.64,.56,1.04,1.19,.12,.02)
+    return (-.42,.16,.53,.46,2.17,1.79,.92,.79) if i%2 else (-.3,.07,.64,.49,1.83,1.66,.94,.76)
+
+def shots(routes,seconds,genre='sky'):
     # Budget time by action count, reserve handles before the first move and after delivery.
     total=round(seconds*24)
     floor=[len(r['path'])*8+30 for r in routes]
@@ -135,11 +161,9 @@ def shots(routes,seconds):
         marks.sort()
         for j,(f,e) in enumerate(zip(marks,marks[1:])):
             kind=['reveal','tracking','approach'][min(j,2)]
-            angle,drift,el,follow,zoom=[(.15,.43,.58,.12,1.08),(-.32,.36,.56,.76,1.73),(.64,-.25,.62,.73,1.52)][j]
-            if i==0 and j==0:angle,el,follow,zoom=.48,.46,.82,2.04
-            if e==n:angle,drift,el,follow,zoom=.54,-.27,.53,.74,1.42
-            result.append(dict(first=offset+f,end=offset+e,stage=i,name=kind,angle=angle,drift=drift,el=el,follow=follow,
-                zoom=zoom,final=e==n,keys={m-f:p['key'] for m,p in zip(frames,path) if f<=m<e},
-                triggers=[dict(frame=offset+m,tile=v) for m,v in events if f<=m<e]))
+            yaw,end_yaw,el,end_el,zoom,end_zoom,follow,height=lens(genre,i,j,e==n,e==n and i==len(routes)-1)
+            result.append(dict(first=offset+f,end=offset+e,stage=i,name=kind,angle=yaw,drift=end_yaw-yaw,el=el,
+                endEl=end_el,follow=follow,height=height,zoom=zoom,endZoom=end_zoom,final=e==n,keys={m-f:p['key'] for m,p in zip(frames,path) if f<=m<e},
+                triggers=[dict(frame=offset+m,contact=offset+m+6,tile=v) for m,v in events if f<=m<e]))
         offset+=n
     return result

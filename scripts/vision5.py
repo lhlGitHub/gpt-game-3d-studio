@@ -193,7 +193,7 @@ def _structured(row):
     if row.get('mode') and positive('width') and positive('height'):
         if positive('count') and positive('ms95') and positive('ms99'):
             return True
-        return row.get('status')=='replayed' and positive('inputEvents') and bool(row.get('shots'))
+        return row.get('status') in ('replayed','asserted') and positive('inputEvents') and bool(row.get('shots'))
     return False
 
 

@@ -54,3 +54,27 @@ asset5 accept export-1 models/post.glb
 - 已明确失败时用 `asset5 fail make-1 --charge "$ACTUAL_COST" --result "$FAILURE_REASON"`。未发起任务只能按 0 结算。真实费用超额仍须如实记账。后续按剩余额度判断。新的生成意图需要新 ID。
 - 已完成但不合格的最终资产用 `asset5 retire export-1 --reason '骨骼朝向错误'` 留痕，已付费用保留。提交新 ID 替换。默认必选的角色缺失会阻止构建。--optional 可用于明确准许回退的角色。
 - assets5.sqlite3 保存任务及预算。与项目一起保留，排除在发布包之外。只记录非敏感引用，不保存密钥、临时下载链接或私有提示词。多项目与多个账号间的额度由宿主另行核对。
+
+## 5.1 实际导出核验
+
+一次测试资产走过 text_to_model、get_model_task、export_model、get_model_task、get_model_export、下载、GLB 检查、运行时解码和进塔实测。使用 HD 标准档，申请 12,000 面，导出 1,024 纹理。该样本是静态红顶塔。角色绑定、动作烘焙和重定向仍要单独验证。
+
+文本建模输入使用 prompt_text、family、model_version、texture 和稳定的 idempotency_key。各项允许值以当前工具定义为准。提交返回 submit 只说明已进入生成阶段。即使进度显示 99%，也要等到 success 并读取 model_ids。若响应丢失，先用原 creation_tool 和原 key 调用 tripo_get_model_task_by_idempotency_key。导出使用 source_model_id 和独立的幂等键。成功后传 export_id 给 tripo_get_model_export。临时链接失效时重新查询原导出。
+
+价格未核实时若用户明确同意按账号规则计费，可按获准的一次生成、一次导出直接由宿主执行。不能将未知价格填零伪装成已结算，也不要声称已核实余额。保留任务关联，待账单可见再做费用记录。已下载的文件可通过 local 模式入库，本地导入费用与云端生成费用分别记录。
+
+核对三个响应时，将以下结构通过标准输入传给脚本。仅保留必要字段，从当前工具结果提取实际值。临时下载地址、令牌、账户材料和任务原始响应不进入仓库。入库时核对文件摘要。交接检查只能核实记录关联和实际文件结构，不能独立证明文件来自服务端。
+
+```json
+{
+  "generation":{"task":{"status":"success","task_type":"text_to_model","model_ids":["MODEL"]}},
+  "conversion":{"task":{"status":"success","task_type":"export_model","task_id":"TASK","export_id":"EXPORT"}},
+  "download":{"export":{"source_model_id":"MODEL","task_id":"TASK","export_id":"EXPORT","format":"glb"}}
+}
+```
+
+```sh
+python3 "$S/scripts/tripo_handoff.py" . models/tower.glb --role beacon --faces 12000 < "$LOCAL_RECEIPT"
+```
+
+查看验收结果再加载进实际机位。沿移动路线看脚底与遮挡，点选模型本身和落点，检查到达后是否仍能分辨角色。不要把私人模型、签名链接或原始任务响应附到公开示例。

@@ -42,12 +42,13 @@ def consider(project,d,review,check_inputs=True):
     if not review['reviewer'].strip() or not review['playerExperience'].strip() or review['deliveryChecked'] is not True:
         raise ValueError('Missing play and delivery review')
     if not isinstance(review['blockers'],list) or review['blockers']:raise ValueError('Resolve blockers first')
+    v2=load(d/'design.json').get('reviewVersion')==2
     cards=review['ratings']
     score=grade(cards)
     media=set()
     for k,card in cards.items():
         files=card['evidence']
-        if not card['observation'].strip() or not files or not isinstance(files,list):
+        if card['weight']!=WEIGHTS[k] or not card['observation'].strip() or (v2 and not card['polish'].strip()) or not files or not isinstance(files,list):
             raise ValueError('Missing observation or evidence: '+k)
         if k in ('style','material','lighting','depth','model','life') and not any(s.startswith('captures/') and s.endswith('.png') for s in files):
             raise ValueError('Expected gameplay image for '+k)
@@ -71,6 +72,29 @@ def consider(project,d,review,check_inputs=True):
                 subjective=True,priorities=sorted([k for k in WEIGHTS if cards[k]['score']<9.5],
                 key=lambda k:WEIGHTS[k]*(10-cards[k]['score']),reverse=True))
 
+def adjudicate(project,d,primary,second,check_inputs=True):
+    """Two independent records. Do not average away a failed review."""
+    a=consider(project,d,primary,check_inputs)
+    if not second:raise ValueError('Missing independent review')
+    if primary['reviewer'].strip().casefold()==second['reviewer'].strip().casefold():
+        raise ValueError('Distinct reviewer identities required')
+    if (primary['playerExperience'].strip()==second['playerExperience'].strip() or
+        all(primary['ratings'][k]['observation'].strip()==second['ratings'][k]['observation'].strip() for k in WEIGHTS)):
+        raise ValueError('Independent observations required')
+    b=consider(project,d,second,check_inputs)
+    scores=[Decimal(r['score']) for r in (a,b)]
+    return dict(build=d.name,score=str(min(scores)),minimum=str(MINIMUM),
+                passed=all(r['passed'] for r in (a,b)),subjective=True,
+                reviews=[a,b],priorities=list(dict.fromkeys(a['priorities']+b['priorities'])))
+
+def certificate_report(project,d,certificate):
+    if load(d/'design.json').get('reviewVersion')==2 or 'independent' in certificate:
+        report=adjudicate(project,d,certificate['card'],certificate.get('independent'),False)
+    else:
+        report=consider(project,d,certificate['card'],False)
+    if report!=certificate.get('report'):raise ValueError('Approval report mismatch')
+    return report
+
 def run_gate(project):
     pending=load(project/'candidate.json')
     d=project/'builds'/pending['build']
@@ -78,14 +102,16 @@ def run_gate(project):
     if load(project/'pipeline.json')['revision']!=d.name:raise ValueError('candidate superseded')
     path=project/'reviews'/(d.name+'.json')
     card=load(path)
-    try:report=consider(project,d,card)
+    try:
+        independent=load(path.with_suffix('.independent.json'))
+        report=adjudicate(project,d,card,independent)
     except Exception as exc:
         save(path.with_suffix('.result.json'),dict(passed=False,reason=str(exc)))
         raise
     save(path.with_suffix('.result.json'),report)
     if not report['passed']:
         raise ValueError('Polish required: '+json.dumps(report))
-    certificate={'card':card,'report':report}
+    certificate={'card':card,'independent':independent,'report':report}
     save(project/'reviews'/(d.name+'.passed.json'),certificate)
     save(project/'current.json',dict(build=d.name,entry='builds/'+d.name+'/index.html',score=report['score']))
     q=load(project/'pipeline.json')

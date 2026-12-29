@@ -5,6 +5,7 @@ import argparse,contextlib,copy,hashlib,io,json,os,shutil,subprocess,time,zipfil
 from pathlib import Path
 from plan5 import plan,game_html,starter,shots,A,ROOT
 from assets5 import collect
+from genres import GENRES, sample
 from vision5 import assess,video
 from film import audit,executable
 TOOLS=ROOT/'scripts'
@@ -26,7 +27,7 @@ def arch(out,files):
         if z.testzip():raise ValueError('package integrity failure')
 def fingerprint(project,models,media):
     sources=[project/'brief.json',*sorted(A.rglob('*')),*sorted(TOOLS.glob('*.py')),*sorted(TOOLS.glob('*.mjs')),
-             *sorted((project/'src').glob('*')),media,project/'assets5.sqlite3',*[p for role,p in models]]
+             *sorted((project/'src').glob('*')),media,project/'trailer.mp3',project/'assets5.sqlite3',*[p for role,p in models]]
     return hashlib.sha256(json.dumps([(p.name,digest(p)) for p in sources if p.is_file() and not p.name.startswith('.')]).encode()).hexdigest()[:20]
 def verify(d):
     rows=load(d/'manifest.json')
@@ -40,6 +41,8 @@ def verify(d):
 def run(project,skipfilm,rerun):
     brief=load(project/'brief.json')
     media=project/'score.mp3'
+    trailer=project/'trailer.mp3'
+    if not trailer.exists():trailer=media
     models=collect(project,brief)
     sig=fingerprint(project,models,media)+('-play' if skipfilm else '-full')
     budget=brief.get('budget',{})
@@ -77,8 +80,10 @@ def run(project,skipfilm,rerun):
         path=project/'reviews'/(d.name+'.json')
         path.parent.mkdir(exist_ok=True)
         if not path.exists():save(path,form(d))
+        peer=path.with_suffix('.independent.json')
+        if not peer.exists():save(peer,form(d))
         save(project/'candidate.json',dict(build=d.name,entry='builds/'+d.name+'/index.html'))
-        event('review','pending',minimum=9.5,review=str(path))
+        event('review','pending',minimum=9.5,review=str(path),independent=str(peer))
     if queue.get('stage')=='review' or queue.get('status')=='complete':
         verify(d);print('Already tested. Check the current review before delivery.',d);return
     if queue.get('status')=='blocked' and queue.get('stage')=='tune': raise ValueError('iteration budget reached, change brief or source')
@@ -90,8 +95,9 @@ def run(project,skipfilm,rerun):
             oracle=load(d/'plan.json')
         else:
             event('plan','running')
-            design=copy.deepcopy(brief)
+            design=copy.deepcopy(brief);design['reviewVersion']=2
             oracle=plan(design,brief.get('repair',True))
+            if not skipfilm:shots(oracle['routes'],seconds,brief.get('genre','sky'))  # Reject impossible edit timings before starting Chromium.
             for fix in queue.get('tuning',[]):design.update(fix)
             while True:
                 if queue['attempt']>=maxruns:
@@ -121,14 +127,16 @@ def run(project,skipfilm,rerun):
             save(d/'tested.json',{str(p.relative_to(d)):digest(p) for p in d.rglob('*') if p.is_file()})
         if not skipfilm:
             event('film','running')
-            edit=shots(oracle['routes'],seconds);save(d/'shots.json',edit)
-            if media.exists():shutil.copyfile(media,d/'mix.mp3')
+            edit=shots(oracle['routes'],seconds,brief.get('genre','sky'));save(d/'shots.json',edit)
+            if trailer.exists():shutil.copyfile(trailer,d/'mix.mp3')
             invoke('film',d)
             with contextlib.redirect_stdout(io.StringIO()) as output:
-                audit(d/'trailer.mp4',24,seconds*24,media.exists())
+                audit(d/'trailer.mp4',24,seconds*24,trailer.exists())
             result=json.loads(output.getvalue())
             result.update(motion=video(d/'trailer.mp4'));save(d/'film.json',result)
             if result['motion']['issues']:raise ValueError('unusable trailer')
+            if design_height:=load(d/'design.json').get('filmHeight'):
+                if result['size']!=f'{design_height*16//9}x{design_height}':raise ValueError('wrong video dimensions')
         if fingerprint(project,collect(project,brief),media)!=sig.split('-')[0]:raise ValueError('input changed during build')
         event('package','running')
         arch(d/'game.zip',{'index.html':d/'index.html','THREE-LICENSE.txt':A/'THREE-LICENSE.txt'})
@@ -141,13 +149,25 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['init','create','run','status','rollback','verify','approve'])
     parser.add_argument('project',type=Path)
-    parser.add_argument('--chapters',type=int,default=3)
+    parser.add_argument('--genre',choices=GENRES,default='sky')
+    parser.add_argument('--chapters',type=int,default=None)
     parser.add_argument('--idea');parser.add_argument('--build');parser.add_argument('--fresh',action='store_true')
     parser.add_argument('--game-only',action='store_true')
     args=parser.parse_args();p=args.project.resolve()
     if args.action in ('init','create'):
+        n=3 if args.chapters is None else args.chapters
+        if not 1<=n<=9:raise ValueError('expected 1..9 chapters')
+        if args.genre!='sky':
+            brief=sample(args.genre,args.idea,n,A)
+        elif args.idea:brief=starter(args.idea,n)
+        else:
+            brief=load(A/'sky/sample.json')
+            if n>3:brief=starter(brief['idea'],n)
+            elif n<3:
+                brief['levels']=brief['levels'][:n]
+                for lev in brief['levels']:lev['caption']=lev['name']
         p.mkdir(parents=True,exist_ok=False)
-        save(p/'brief.json',starter(args.idea,args.chapters) if args.idea else load(A/'sky/sample.json'))
+        save(p/'brief.json',brief)
         print(p/'brief.json')
         if args.action=='init':return
     if args.action=='status':
@@ -155,10 +175,13 @@ def main():
             if (p/name).exists():print((p/name).read_text())
         return
     if args.action=='verify':
-        from gate5 import consider
-        d=p/'builds'/load(p/'current.json')['build']
-        result=consider(p,d,load(p/'reviews'/(d.name+'.passed.json'))['card'],False)
-        if not result['passed']:raise ValueError('review failed')
+        from gate5 import certificate_report
+        selected=load(p/'current.json')
+        d=p/'builds'/selected['build']
+        if d.resolve().parent!=p/'builds' or selected['entry']!='builds/'+d.name+'/index.html':
+            raise ValueError('invalid delivery pointer')
+        result=certificate_report(p,d,load(p/'reviews'/(d.name+'.passed.json')))
+        if not result['passed'] or result['score']!=load(p/'current.json')['score']:raise ValueError('review failed')
         print(len(verify(d)),'verified files',d,result['score']);return
     if not p.is_dir():raise ValueError('project directory missing')
     if os.name=='posix':
@@ -172,8 +195,8 @@ def main():
     if args.action=='rollback':
         if not args.build or Path(args.build).name!=args.build or args.build in ('.','..'):raise ValueError('specify --build ID')
         d=p/'builds'/args.build;verify(d)
-        from gate5 import consider
-        result=consider(p,d,load(p/'reviews'/(d.name+'.passed.json'))['card'],False)
+        from gate5 import certificate_report
+        result=certificate_report(p,d,load(p/'reviews'/(d.name+'.passed.json')))
         if not result['passed']:raise ValueError('rollback version not approved')
         save(p/'current.json',dict(build=d.name,entry='builds/'+d.name+'/index.html',score=result['score']))
         print('restored',d);return

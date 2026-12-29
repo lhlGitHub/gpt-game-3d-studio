@@ -11,8 +11,8 @@ const read=f=>JSON.parse(readFileSync(join(dir,f),'utf8')),save=(name,o)=>writeF
 const issues=[],report={status:'running',browser:browser.version(),issues,assertions:[],steps:0,levels:[]}
 const {routes}=read('plan.json'),brief=read('design.json'),url=pathToFileURL(join(dir,'index.html')).href
 let page,encoder
-const open=async(film=false)=>{
- const p=await browser.newPage({viewport:{width:1280,height:720}})
+const open=async(film=false,touch=false)=>{
+ const p=await browser.newPage({hasTouch:touch,viewport:touch?{width:320,height:568}:{width:1280,height:720}})
  p.setDefaultTimeout(15000)
  await p.route('**/*',r=>/^(file|data|blob):/.test(r.request().url())?r.continue():r.abort())
  p.on('pageerror',e=>issues.push(e.message.slice(0,300)))
@@ -64,6 +64,7 @@ async function play(variant){
   const done=await state()
   check(done.mode===(i===routes.length-1?'end':'chapter')&&done.total===done.got.length,'delivered '+i)
   if(variant==='path'){
+   await page.waitForTimeout(430)
    const v=await page.evaluate(()=>window.times.slice().sort((a,b)=>a-b))
    check(v.length>1&&done.draws>0&&done.triangles>0,'render '+i)
    report.levels.push({stage:i,steps:done.steps,differentPickupOrder:route.differentPickupOrder,draws:done.draws,triangles:done.triangles,ms95:+v[Math.ceil(v.length*.95)-1].toFixed(2),frames:v.length})
@@ -74,6 +75,66 @@ async function play(variant){
  check((await state()).stage===0&&(await state()).mode==='play','restart after ending')
  await page.close()
 }
+async function scenarios(){
+ page=await open()
+ const match=async (v,n,m)=>{
+  const s=await state()
+  check(s.steps===n&&s.mode===m&&JSON.stringify(s.values)===JSON.stringify(v),'turn '+s.stage+'/'+n+' '+m)
+ }
+ for(const [i,r] of routes.entries()){
+  await match(r.initial,0,'play');await shot('level-'+i)
+  await press('Escape');const t=(await state()).time
+  await press('ArrowUp');await page.waitForTimeout(100);await match(r.initial,0,'pause')
+  check((await state()).time===t,'pause '+i);await press('Escape')
+  const go=async (path,fail=false)=>{
+   for(const [j,row] of path.entries()){
+    await press(row.key);await wait()
+    await match(row.values,j+1,j+1!==path.length?'play':fail?'lost':i===routes.length-1?'end':'chapter')
+    report.steps++
+    if(path===r.path&&j===0)await shot('moved-'+i)
+   }
+  }
+  await go(r.failure,true);await shot('failure-'+i)
+  await press('Enter');await match(r.initial,0,'play')
+  await press(r.path[0].key);await wait();await press('z');await match(r.initial,0,'play')
+  await go(r.alternative);await press('r');await match(r.initial,0,'play')
+  await page.evaluate(()=>{window.times=[];let last;const f=n=>{if(last)window.times.push(n-last);last=n;requestAnimationFrame(f)};requestAnimationFrame(f)})
+  await go(r.path)
+  const v=await page.evaluate(()=>window.times.slice().sort((a,b)=>a-b)),s=await state()
+  check(v.length>1&&s.draws>0&&s.triangles>0,'render '+i)
+  report.levels.push({stage:i,steps:s.steps,draws:s.draws,triangles:s.triangles,ms95:+v[Math.ceil(v.length*.95)-1].toFixed(2),frames:v.length,differentInputs:r.differentInputs})
+  await shot('delivered-'+i);await press('Enter')
+ }
+ await match(routes[0].initial,0,'play')
+ await page.close()
+}
+async function smallScreen(){
+ page=await open(false,true)
+ const sky=!brief.genre||brief.genre==='sky'
+ const first=routes[0].path[0].key
+ const pad=k=>page.locator(sky?'[data-k="'+k+'"]':'[data-key="'+k+'"]')
+ const tap=async k=>{await pad(k).tap();await wait()}
+ await tap(first)
+ check((await state()).steps===1,'320x568 touch move')
+ if(sky)await tap('h')
+ await page.waitForTimeout(225);await shot('portrait')
+ await tap('z');check((await state()).steps===0,'320x568 undo')
+ await tap(first);await tap('r')
+ check((await state()).mode==='play'&&(await state()).steps===0,'320x568 restart')
+ if(sky){
+  await page.tap('#sound');check(await page.locator('#sound').getAttribute('data-muted')==='true','mobile mute')
+  await page.reload();await page.waitForFunction(()=>!!window.studioState)
+  check(await page.locator('#sound').getAttribute('data-muted')==='true','mute restore')
+ }
+ await page.setViewportSize({width:844,height:390});await page.waitForTimeout(180)
+ await shot('landscape')
+ if(sky)await page.tap('#pause')
+ else await tap('Escape')
+ check((await state()).mode==='pause','landscape pause')
+ await page.tap('#go');check((await state()).mode==='play','landscape resume')
+ await page.close()
+}
+
 async function shoot(){
  page=await open(true)
  const plan=read('shots.json'),fps=24
@@ -88,7 +149,9 @@ async function shoot(){
   if(s.stage!==level){if(level>=0)await press('Enter');level=s.stage}
   for(let n=s.first;n<s.end;n++){
    const k=s.keys[n-s.first];if(k)await press(k)
-   const u=(n-s.first)/(s.end-s.first),shot={angle:s.angle+s.drift*u,el:s.el,follow:s.follow,zoom:s.zoom+.06*u,card:Math.min(1,Math.max(0,(n-plan.at(-1).end+42)/17))}
+   const u=(n-s.first)/(s.end-s.first),curve=u*u*(3-2*u),w=s.first===0?1-(1-u)**2:.47*u+.53*curve
+   const shot={u,w,curve,local:n-s.first,duration:s.end-s.first,opening:s.first===0,
+    first:s.name==='reveal',final:s.final,last:s===plan.at(-1),angle:s.angle+s.drift*w,el:s.el+(s.endEl-s.el)*w,follow:s.follow,height:s.height,zoom:s.zoom+(s.endZoom-s.zoom)*w,card:Math.min(1,Math.max(0,(n-plan.at(-1).end+42)/17))}
    const data=await page.evaluate(([dt,shot])=>window.studioFrame(dt,shot),[1/fps,shot])
    if(encoder.exitCode!==null||!encoder.stdin.writable)throw Error('encoder stopped before frame '+n)
    await new Promise((ok,fail)=>encoder.stdin.write(Buffer.from(data,'base64'),e=>e?fail(e):ok()))
@@ -100,7 +163,9 @@ async function shoot(){
 try{
  if(job==='test'){
   mkdirSync(join(dir,'captures'),{recursive:true})
-  await play('path');await play('alternative')
+  if(brief.genre&&brief.genre!=='sky')await scenarios()
+  else{await play('path');await play('alternative')}
+  if(brief.genre)await smallScreen()
  }else if(job==='film')await shoot()
  else throw Error('test or film required')
 }catch(e){

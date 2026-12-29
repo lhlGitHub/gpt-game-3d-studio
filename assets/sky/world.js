@@ -19,7 +19,60 @@ export function world(T,scene,level,seed=1) {
     cover:new T.MeshStandardMaterial({roughness:.9,side:T.DoubleSide}),
     sky:new T.MeshBasicMaterial(),
     glint:new T.MeshBasicMaterial({side:T.DoubleSide}),
-    puff:new T.MeshLambertMaterial({emissive:b===2?0x101229:0x4c4648,transparent:true,opacity:.78,depthWrite:false})
+    paving:new T.MeshStandardMaterial({roughness:.79}),
+    distant:new T.MeshStandardMaterial({roughness:.9,emissive:[0x1d343b,0x44332e,0x0f163f][b]}),
+    moss:new T.MeshStandardMaterial({roughness:1}),
+    leaf:new T.MeshStandardMaterial({roughness:.84,side:T.DoubleSide})
+  }
+  // A mottled lime wash, warm mineral seams and dark, rounded worn edges.
+  const wind={value:0}
+  for (const kind of ['paving','moss','leaf','cover']){
+    const m=style[kind]
+    m.customProgramCacheKey=()=> 'post-garden-'+kind
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.uGardenTime=wind
+      const moving=kind==='leaf'||kind==='cover'
+      shader.vertexShader='varying vec3 vGarden; varying vec3 vLocal;uniform float uGardenTime;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vGarden=(instanceMatrix*vec4(position,1.)).xyz;
+        vLocal=position;
+        ${moving?`
+        float gust=sin(uGardenTime*2.7+vGarden.x*1.35+vGarden.z*.84)*.09+sin(uGardenTime*1.7+vGarden.z)*.07;
+        transformed.x+=gust*max(position.y,0.);
+        transformed.z+=gust*.53*max(position.y,0.);
+        `:''}
+      `)
+      shader.fragmentShader='varying vec3 vGarden; varying vec3 vLocal;\n'+shader.fragmentShader
+      if(moving)return
+      shader.fragmentShader=`
+        float postHash(vec2 q){
+          vec3 a=fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));
+          a+=dot(a,a.yzx+33.33);
+          return fract((a.x+a.y)*a.z);
+        }
+        float postNoise(vec2 p){
+          vec2 i=floor(p),u=fract(p);
+          u=u*u*(3.-2.*u);
+          return mix(mix(postHash(i),postHash(i+vec2(1,0)),u.x),mix(postHash(i+vec2(0,1)),postHash(i+1.),u.x),u.y);
+        }
+        `+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 pg=vGarden.xz+vGarden.y*vec2(.4,.83);
+          float broad=postNoise(pg*5.);
+          float grain=postNoise(pg*43.);
+          float mineral=postNoise(pg*14.+broad*.8);
+          ${kind==='paving'?`
+          vec2 uv=abs(vLocal.xz);
+          float rim=smoothstep(.35,.47,max(uv.x,uv.y)+.06*(mineral-.5));
+          float seam=1.-smoothstep(.004,.045,abs(broad+.18*mineral-.51));
+          diffuseColor.rgb*=.914+.10*grain+.096*broad-.23*rim-.11*seam;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.28,.19),rim*smoothstep(.45,.88,broad)*.28);
+          `:`
+          diffuseColor.rgb*=.74+.21*broad+.28*mineral+.16*grain;
+          diffuseColor.rgb*=.55+.45*smoothstep(-.13,.14,vGarden.y);
+          `}
+        `)
+    }
   }
   function shape(verts){
     const g=new T.BufferGeometry()
@@ -52,7 +105,11 @@ export function world(T,scene,level,seed=1) {
   const geo={
     paver:shape(stone()),beam:new T.BoxGeometry(),stone:new T.DodecahedronGeometry(1,0),
     shard:new T.IcosahedronGeometry(1,0),petal:new T.OctahedronGeometry(1),
-    drift:new T.SphereGeometry(1,12,8),trunk:new T.CylinderGeometry(.76,1,1,7),
+    canopy:new T.IcosahedronGeometry(1,1),
+    sprig:shape([0,0,0,-.55,.44,.17,0,1,.25,0,0,0,0,1,.25,.55,.44,.17]),
+    bell:new T.CylinderGeometry(.13,1,1,10),
+    float:new T.SphereGeometry(1,28,12),
+    trunk:new T.CylinderGeometry(.76,1,1,7),
     cliff:new T.CylinderGeometry(1,.7,1,7,1),grass:grass(),
     circle:new T.TorusGeometry(1,.04,4,24),
     wing:shape([0,0,0,-.55,.28,-.05,-1,.16,-.26,0,0,0,-1,.16,-.26,-.46,.11,-.23])
@@ -89,7 +146,7 @@ export function world(T,scene,level,seed=1) {
       for(let j=0;j<20;j++){
         const t=j*2.4,w=range(.1,.30)*h,f=random(),m=range(.07,.18)*h
         const yy=cy+(.14-w/h*.34+f*.115)*h
-        part('shard',cx+Math.cos(t)*w,yy,cz+Math.sin(t)*w,m,m*.92,m,blossom[f<.45?1:f<.84?2:3],t,t,.2,'base','crown')
+        part('canopy',cx+Math.cos(t)*w,yy,cz+Math.sin(t)*w,m,m*.92,m,blossom[f<.45?1:f<.84?2:3],t,t,.2,'base','crown')
         if(j%2===0) part('petal',cx+Math.cos(t)*w*1.41,yy+.03,cz+Math.sin(t)*w*1.41,.054,.04,.067,blossom[3],angle,t,0,'cover','crown')
       }
     }
@@ -143,7 +200,7 @@ export function world(T,scene,level,seed=1) {
     part('cliff',x,-depth*.64,z,1.09,depth*.75,1.09,strata[0],range(0,1))
     part('shard',x,-depth*.90,z,.78,range(.6,1.36),.79,strata[1],0,0,.07)
     if(garden){
-      part('paver',x,.036,z,1.61,.39,1.63,turf[0])
+      part('paver',x,.036,z,1.61,.39,1.63,turf[0],0,0,0,'moss')
       gardens.push([x,z,c,r])
       for(let i=0;i<21;i++){
         const X=x+range(-.69,.69),Z=z+range(-.69,.69),s=range(.09,.29)
@@ -157,7 +214,7 @@ export function world(T,scene,level,seed=1) {
         }
       }
     }else{
-      part('paver',x,0,z,1.57,.28,1.57,pick(tiles))
+      part('paver',x,0,z,1.57,.28,1.57,pick(tiles),0,0,0,'paving')
       inlay(x,z,'S!L*'.includes(q))
     }
     for(const [dx,dz] of [[0,1],[1,0],[-1,0],[0,-1]]){
@@ -213,31 +270,125 @@ export function world(T,scene,level,seed=1) {
       part('paver',x,1.31,z,.65,.1,.69,tiles[0])
     }
   }
-  // These islands inhabit a separate depth plane, far beyond the pickable map.
-  const far=(x,y,n)=>v(.894*x-.248*y-.371*n,.83*y-.557*n,-.447*x-.498*y-.743*n)
-  const haze=[0x86bcb5,0xd3988a,0x5979ad][b],hazeLight=[0xbcded0,0xf5c5a1,0x819bd3][b]
-  for(const [a,d,n,s] of [[-8,2.8,16,.91],[7.9,3.8,19,.78],[-3.4,6.1,22,.55],[9,-3,20,1.18],[-10,-3,20,1.4],[2.5,5.86,23,.39]]){
-    const [x,y,z]=far(a,d,n).toArray()
+  // The berm is anchored into the old stone. Copper brackets follow exposed edges.
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    const q=cell(c,r)
+    if(!solid(q))continue
+    const x=(c-(W-1)/2)*1.6,z=(r-(H-1)/2)*1.6
+    if(q==='.'){
+      for(let j=0;j<7;j++){
+        const a=tau*j/7+random()*.2,X=x+.56*Math.cos(a),Z=z+.56*Math.sin(a)
+        for(let l=0;l<6;l++){
+          const color=turf[(j+l)%4]
+          part('sprig',X,.072,Z,.17,range(.18,.42),.2,color,a+l*1.04,range(.33,1.26),.12,'leaf')
+        }
+      }
+      for(let i=0;i<4;i++){
+        const angle=i*1.76
+        part('stone',x+.37*Math.cos(angle),.037,z+.34*Math.sin(angle),.43,.049,.4,pick(turf),angle,0,0,'moss')
+      }
+    }
+    for(const [dx,dz] of [[0,1],[1,0],[-1,0],[0,-1]]){
+      const other=cell(c+dx,r+dz)
+      if(other==='.'&&q!=='.'){
+        for(let i=0;i<5;i++){
+          const f=range(-.63,.63),k=range(.52,.72)
+          part('petal',x+k*dx+f*dz,.011,z+k*dz+f*dx,.067,.009,.038,pick(blossom),random()*tau,0,0,'cover')
+        }
+      }
+      if(other!==' ')continue
+      const at=(dist,y,w)=>v(x+dx*dist+dz*w,y,z+dz*dist+dx*w)
+      if(q!=='.'){
+        const angle=Math.atan2(dx,dz)
+        part('beam',...at(.813,-.174,0),1.54,.07,.07,0x946432,angle,0,0,'trim')
+        for(const y of [-.141,-.215])part('beam',...at(.834,y,0),1.54,.019,.04,brass,angle,0,0,'trim')
+        for(const j of [-.61,.61]){
+          part('beam',...at(.823,-.184,j),.105,.25,.082,verdigris,angle,0,0,'trim')
+          part('petal',...at(.875,-.165,j),.049,.049,.039,0xffdb83,angle,0,0,'trim')
+        }
+      }
+      for(let k=0;k<2;k++){
+        let last=at(.64,-.065,range(-.32,.32))
+        const size=range(1.7,3.54),dir=random()<.5?1:-1
+        for(let j=1;j<=12;j++){
+          const u=j/12,thick=.083*(1-u)+.01
+          const end=at(.92+.17*Math.sin(u*4)+.065*Math.cos(u*14),-.13-size*u,dir*(Math.sin(u*6+k)*.24+.14*k))
+          limb(last,end,thick,b===2?0x4d4a7c:0x76513b,'base')
+          if(j<10){
+            for(const sign of [-1,1]){
+              const a=Math.atan2(dx,dz)+sign*range(.8,1.55)
+              part('sprig',...end,.16+thick,.24+thick,.33,pick(turf),a,range(1.5,2.38),-.21,'leaf')
+            }
+          }
+          if(j%3===0)rock(end.x-.09*dx,end.y,end.z-.09*dz,range(.12,.23),strata[2])
+          last=end
+        }
+      }
+    }
+  }
+  // Faceted outer florets with fine sprays of curved leaves around the crown.
+  const crownItems=batches.get('canopy-base-crown')?.items||[]
+  for(const [m] of crownItems){
+    const p=v().setFromMatrixPosition(m),size=v().setFromMatrixScale(m)
     for(let i=0;i<6;i++){
-      const c=Math.cos(i*1.1),f=Math.sin(i*1.1)
-      part('cliff',x+c*s*.71,y-s,z+f*s*.59,.78*s,s*range(1.6,2.7),.68*s,haze,0,0,0,'sky')
-      part('stone',x+c*s*.67,y,z+f*s*.54,.87*s,.4*s,.72*s,hazeLight,1,0,0,'sky')
-    }
-    for(let i=-1;i<=1;i++){
-      const h=i?range(.4,.99):2
-      part('trunk',x+i*s*.61,y+h*s*.5,z,.23*s,s*h,.25*s,haze,0,0,0,'sky')
-      part('cliff',x+i*s*.61,y+h*s,z,.26*s,.17*s,.29*s,hazeLight,0,0,0,'sky')
+      const angle=i*2.39+range(-.11,.11)
+      const P=v(Math.cos(angle)*size.x*.82,range(.14,.57)*size.y,Math.sin(angle)*size.z*.82).add(p)
+      part('sprig',...P,.166,.216,.13,blossom[i%2?3:2],pi/2-angle,range(.72,1.58),.24,'leaf','crown')
     }
   }
-  const snow=[0xfffdf0,0xffd9b4,0x6b83b4][b]
-  for(let i=0;i<16;i++){
-    const [x,y,z]=far(range(-12,12),range(-8,8),range(12,21)).toArray()
-    const size=range(.7,1.54)
-    for(let j=-2;j<=2;j++){
-      const h=size*range(.28,.65)*(j===0?1.47:1)
-      part('drift',x+size*j*.93,y,z-size*j*.43,size*1.32,h,size*.74,snow,.46,0,0,'puff','clouds')
+  // Air routes are aligned with the board's default right/up and depth axes.
+  const far=(x,y,n)=>v(.896*x-.258*y-.361*n,.814*y-.581*n-.55,-.444*x-.521*y-.729*n)
+  const haze=[0x3e756f,0x985e55,0x3b5280][b],hazeLight=[0x9dcca0,0xd6ac79,0x739ab9][b]
+  const roof=[0x386f7b,0x7d4648,0x3d528f][b],wall=[0xebdfc1,0xeba978,0x9eb3ce][b]
+  function outpost(a,d,n,s,num) {
+    const [x,y,z]=far(a,d,n).toArray()
+    const make=(shape,X,Y,Z,w,h,l,col,angle=0)=>part(shape,x+X*s,y+Y*s,z+Z*s,w*s,h*s,l*s,col,angle,0,0,'distant')
+    for(let i=0;i<9;i++){
+      const c=Math.cos(i*.7),f=Math.sin(i*.7),h=range(1.2,2.6)
+      make('cliff',c*.77,-h*.5,f*.65,.54,h,.52,haze,random()*pi)
+      make('shard',c*.67,-h+.09,f*.51,.39,range(.6,1.35),.44,haze,i)
+      make('stone',c*.78,.02,f*.57,.62,.22,.52,hazeLight,i)
+      if(i%2===0){
+        make('trunk',c, .35, f*.84,.05,.68,.054,roof)
+        make('stone',c,.74,f*.84,.25,.47,.29,haze,i)
+      }
+    }
+    make('stone',0,-1.7,0,.91,1.93,.91,haze)
+    make('cliff',0,.025,0,1,.21,1,hazeLight)
+    // Terminal towers and wind vanes serve as narrative echoes of the playable post office.
+    for(let i=0;i<num;i++){
+      const X=i===0?0:i%2?.58:-.58,Z=i===0?-.2:.22, h=i===0?range(1.36,2.2):range(.52,1.11),w=i===0?.37:.25
+      make('trunk',X,h*.5,Z,w,h,w,wall)
+      make('trunk',X,h,Z,w*1.24,.13,w*1.24,roof)
+      make('trunk',X,h+.17,Z,w*.87,.32,w*.87,0x305b65)
+      make('bell',X,h+.58,Z,w*1.34,.57,w*1.34,roof)
+      for(let j=0;j<5;j++){
+        const a=j*1.256
+        part('beam',x+s*(X+w*.84*Math.sin(a)),y+s*(h+.17),z+s*(Z+w*.84*Math.cos(a)),.088*s,.18*s,.068*s,0xffdc90,a,0,0,'sky')
+      }
+      make('trunk',X,h+1.01,Z,.022,.47,.022,roof)
+      make('beam',X+.18,h+1.19,Z,.39,.14,.026,b===2?0xd4b1ef:0xd97850)
     }
   }
+  for(const island of [[-8.85,-1.36,16,.91,3],[9.05,-2.14,22,.95,2],[-7.22,2.77,25,.59,1],[2.95,6.06,29,.5,2],[-3.4,6.15,32,.31,1],[12,2.68,25,.59,3]])outpost(...island)
+  // Remote mail tender, with rigid copper hoops, striped fabric and suspended cabin.
+  const ship=far(8.42,3.42,12.5),yaw=.46
+  const hull=(id,X,Y,Z,w,h,d,col,rz=0)=>part(id,ship.x+X*.896+Z*.444,ship.y+Y,ship.z-X*.444+Z*.896,w,h,d,col,yaw,0,rz,'distant','mailship')
+  hull('float',0,0,0,1.14,.49,.5,wall)
+  for(const k of [-.91,-.6,0,.6,.91]){
+    const radius=Math.sqrt(1-(k/1.14)**2)
+    hull('trunk',k,0,0,radius*.61,.085,radius*.57,roof,pi/2)
+  }
+  hull('float',-.93,0,0,.27,.325,.335,roof)
+  hull('beam',1.06,0,0,.39,.63,.055,roof,.36)
+  hull('beam',1.02,0,0,.42,.055,.59,roof)
+  for(const side of [-1,1]){
+    hull('beam',.34*side,-.45,.24,.033,.411,.04,haze,.28*side)
+    hull('beam',.31*side,-.45,-.21,.032,.37,.036,haze,.28*side)
+  }
+  hull('paver',0,-.55,0,.87,.27,.46,roof)
+  hull('paver',0,-.56,0,.77,.13,.47,0xffbc5b)
+  for(const i of [-1,0,1])hull('beam',i*.187,-.632,.247,.043,.19,.038,roof)
   for(let i=0;i<6;i++){
     const p=far(-7+i*.48,4.2+Math.sin(i*.68)*.78,9)
     for(const side of [-1,1])part('wing',...p,.235,.275,.225,0x476377,side===1?.4:pi+.4,0,0,'glint',side===1?'wingL':'wingR')
@@ -245,18 +396,19 @@ export function world(T,scene,level,seed=1) {
   for(const [name,{id,mat,motion,items}] of batches){
     const mesh=new T.InstancedMesh(geo[id],style[mat],items.length)
     mesh.name='garden-'+name
-    mesh.castShadow=mat==='base'
-    mesh.receiveShadow=['base','cover','trim'].includes(mat)
+    mesh.castShadow=mat==='base'||mat==='paving'||mat==='moss'
+    mesh.receiveShadow=['base','cover','trim','paving','moss','leaf'].includes(mat)
     items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
     mesh.computeBoundingSphere()
     scene.add(mesh)
     if(motion)animated.push([mesh,motion])
   }
   return function tick(t){
+    wind.value=t
     for(const [mesh,motion] of animated){
       if(motion==='crown')mesh.position.x=.03*Math.sin(t*1.48)+.018*Math.cos(t*2.7)
       if(motion==='grass')mesh.position.x=.016*Math.cos(t*2.7)
-      if(motion==='clouds')mesh.position.x=1.27*Math.sin(t*.068)
+      if(motion==='mailship')mesh.position.set(1.05*Math.sin(t*.134),.18*Math.cos(t*.56),-.52*Math.sin(t*.134))
       if(motion.startsWith('wing')){
         mesh.position.set(1.4*Math.sin(t*.28),.36*Math.sin(t*.68),0)
         const side=motion==='wingL'?1:-1
