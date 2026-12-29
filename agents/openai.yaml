@@ -1,0 +1,4 @@
+interface:
+  display_name: "GPT Game 3D Studio 5.0 Beta"
+  short_description: "从创意制作原创 3D 游戏，自动求解与实测空岛关卡，检查视觉、拍摄预告并封装交付"
+  default_prompt: "用 $gpt-game-3d-studio 将我的创意做成可玩的原创 3D 游戏。根据玩法选技术路线，实际运行测试、修复、制作实机预告并交付本地版本。"
