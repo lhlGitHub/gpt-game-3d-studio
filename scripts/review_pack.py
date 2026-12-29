@@ -24,16 +24,16 @@ def prepare(project,out,baseline=None):
     packet=out/'review'
     packet.mkdir()
     for name in load(d/'manifest.json'):
-        if (name in ('index.html','pilot.json','film.json','trailer.mp4','visual.json','shots.json')
+        if (name in ('index.html','pilot.json','film.json','trailer.mp4','visual.json','shots.json','art-review.jpg')
             or name.startswith('captures/') and name.endswith('.png')):
             if (packet/name).resolve().parent not in (packet,packet/'captures'):raise ValueError('unsafe path')
             (packet/name).parent.mkdir(exist_ok=True)
             shutil.copyfile(d/name,packet/name)
     save(packet/'review.json',form(d))
     references=Path(__file__).resolve().parents[1]/'references'
-    for title in ('quality.md','gate5.md'):
+    for title in ('quality.md','gate5.md','cinematic.md'):
         shutil.copyfile(references/title,packet/title)
-    (packet/'START.md').write_text('打开 index.html 试玩。先记录第一次犹豫和一次失败恢复，再看成片与截图。按 quality.md 和 gate5.md 填写 review.json，保留构建号与证据相对路径。\n',encoding='utf-8')
+    (packet/'START.md').write_text('打开 index.html 试玩。先记录第一次犹豫和一次失败恢复，再看成片与截图。6.0 项目按 cinematic.md 对照 art-review.jpg，缺图时标记为候选。按 quality.md 和 gate5.md 填写 review.json，保留构建号与证据相对路径。\n',encoding='utf-8')
     if baseline:
         blind(other/'captures',d/'captures',out/'comparison')
         print('Blind pass first:',out/'comparison'/'sheets')

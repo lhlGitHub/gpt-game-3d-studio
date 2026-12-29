@@ -1,22 +1,39 @@
-# GPT Game 3D Studio 5.1
+# GPT Game 3D Studio 6.0 · Cinematic Edition
 
-[中文说明](README.zh-CN.md) · [What's new](CHANGELOG.md) · [Sky Post field notes](references/skypost.md) · [Validation](references/validation.md)
+[中文说明](README.zh-CN.md)　·　[Install](#install-and-try-a-build)　·　[Skill guide](SKILL.md)　·　[Changelog](CHANGELOG.md)
 
-A Codex skill for creating original 3D games with GPT. Start with one decision the player has to make. GPT develops the story, art direction, mechanics and code. Local tools solve levels, replay inputs in Chromium, collect evidence and capture a trailer from the playable build.
+Build original 3D games with GPT in Codex. Take one player action from a story beat and a concept frame to a playable scene, a browser replay and a gameplay trailer.
 
-> Use $gpt-game-3d-studio to make a three-island puzzle about delivering lost letters. Teach collection on the first island and introduce a retractable bridge on the second. Reveal the courier as the final recipient through an actual delivery. Use procedural assets and no paid services. Test touch controls and failure recovery. Record a 30-second gameplay trailer. Keep the build local and pending until both reviewers score it at least 9.5/10.
+## TRACEBOUND · 拾迹之旅
 
-## Choose a player decision
+**[▶ Play in your browser](https://tracebound.world/)**　　[tracebound.world](https://tracebound.world/)　　[12-second trailer excerpt · silent MP4](https://raw.githubusercontent.com/lhlGitHub/gpt-game-3d-studio/main/docs/tracebound/opening.mp4)
 
-| Sky Post · `sky` | Reef Run · `slalom` |
-| --- | --- |
-| ![Floating islands and a delivery route](docs/sky.jpg) | ![Reefs, lanes and stars](docs/slalom.jpg) |
-| Which letter should you collect before flipping the bridge switch? | Is the extra star worth risking a collision? |
-| **Forge Arena · `duel`** | **Windmill Orchard · `garden`** |
-| ![Fighters in the arena](docs/duel.jpg) | ![Orchard with a windmill](docs/garden.jpg) |
-| Build charge by blocking or counter now? | Harvest today or wait for a better market? |
+[![Play Tracebound. A girl in a tin boat rows beneath giant blossoms.](docs/tracebound/creek.jpg)](https://tracebound.world/)
 
-Captured from the included starters. The three new games advance one turn per choice. Real-time driving, free combat and other engines need custom mechanics, test adapters and capture logic. The production guides and sample dialogue are in Chinese.
+Silver fish leap beside a fallen tree. A wave follows. When do you dip the oar? On the way to the submerged city, listen for two soft knocks.
+
+| Catch a wave | Explore the depths | Return at dusk |
+|:---:|:---:|:---:|
+| ![Fish alongside the boat](docs/tracebound/shoal.jpg) | ![A diver beside a glass cabin](docs/tracebound/depths.jpg) | ![Lanterns on the waterfront](docs/tracebound/town.jpg) |
+
+These frames come from the gameplay trailer for Tracebound 40.9.1. This independently developed game is the creative reference for the skill. The repository includes selected footage and [11 production studies](references/tracebound.md). Play the full game on its own site.
+
+## Fixing a floating riverbank
+
+| Before | After |
+|:---:|:---:|
+| ![A thin rock ledge hangs over the water](docs/tracebound/before.jpg) | ![The rock follows the bank down to the waterline](docs/tracebound/after.jpg) |
+
+Look to the left of the boat. In an early build, a slab hung over the water. With the camera and simulation time fixed, hiding groups of rocks isolated the faulty instance. The fix followed the bank slope and added wet shading at the waterline. The final check was to paddle past the ledge and inspect it from behind.
+
+## Start with one action
+
+> Use $gpt-game-3d-studio to make an original 3D exploration game in a foggy harbor. A reflection reveals the route only when the player stops rowing. Create a concept frame from the player's viewpoint, then build a short scene where I can row, stop and take a wrong turn. Compare the water and camera against the concept, refine the scene and film a gameplay trailer. Keep it local and use no paid modeling services.
+
+1. **Test a choice.** Give the player a chance to discover the rule, make a mistake and try again.
+2. **Set an art target.** Save a reviewable concept frame as `art-target.png` in your project. Use procedural geometry, Blender, licensed assets or another workflow. Tripo MCP is optional. [Asset guide](references/assets5.md)
+3. **Compare real frames.** The bundled pipeline replays inputs in Chromium and places the target, opening frame and post-input frame side by side. Free movement and other engines need custom implementation and tests. [Custom projects](references/director5.md)
+4. **Review independently.** Both reviewers must score the weighted total and each of seven dimensions at least **9.5/10**. These cover style, models, materials, lighting, depth, motion and environmental life. Any blocker stops delivery. Scores require human or independent model judgment. [Six observations](references/cinematic.md) · [Review rules](references/gate5.md)
 
 ## Install and try a build
 
@@ -29,18 +46,13 @@ mkdir -p "$HOME/game-studio-work"
 cd "$HOME/game-studio-work"
 python3 "$S/scripts/setup_studio.py" --install
 . .studio-runtime/bin/activate
-python3 "$S/scripts/factory.py" create ./post --genre sky
+python3 "$S/scripts/factory.py" create ./demo --genre garden
 ```
 
-Already cloned? Save local changes, then run `git fetch origin main` and `git merge --ff-only FETCH_HEAD` inside the clone and skip the clone step. Restart Codex to pick up the skill. Run the scripts from the same work directory and activate the environment again in new shells.
+This command runs a small turn-based technical example. It does not build Tracebound. Follow `demo/candidate.json` to the offline game, QA captures and trailer. No audio is included by default. For your own game, use `init` in a new directory, edit the brief and code, add the target image and use `run`. See [technical examples](references/scenarios.md), [build instructions](references/factory.md) and [validation](references/validation.md). Detailed guides are in Chinese.
 
-- **Play the candidate.** Follow `post/candidate.json` to `post/builds/<ID>/`. Open index.html locally. Find game.zip, trailer.mp4, shots.json, pilot.json and captures there. Trailers are silent unless you supply audio.
-- **Write a different game.** Replace `create ./post --genre sky` with `init ./mygame --genre garden`. Have GPT edit brief.json and project src, then use `python3 "$S/scripts/factory.py" run ./mygame`. Reuse run for existing projects. Add `--game-only` to skip filming. [Starters](references/scenarios.md) · [Build guide](references/factory.md) · [Custom games](references/director5.md)
-- **Bring in a hero model.** Use procedural geometry, a licensed asset, a Blender export or a compatible GLB from a tool you choose. Tripo MCP is optional, even for high-detail models. Check scale and occlusion in play. Sky Post has preset model slots. Other games need integration code. All four starters work without cloud generation. [Asset guide](references/assets5.md)
-- **Review before delivery.** Run `python3 "$S/scripts/review_pack.py" ./post ./peer-packet` to prepare a second review without disclosing the first score. Complete [both reviews](references/gate5.md) against the [nine criteria](references/quality.md), then run approve and verify. Each weighted score must reach **9.5/10** with no blockers. The scores are subjective. Software cannot establish reviewer independence.
+To update an existing clone, save any local work and run `git pull --ff-only origin main` there. Restart Codex to load the updated skill.
 
-## Production notes and license
+## License
 
-[Tracebound](references/tracebound.md) documents 11 experiments on motion and feedback. [Sky Post](references/skypost.md) turns ten production lessons into checks for routing, undo, small screens and camera cuts. See [integrations](references/integrations.md) for optional tools.
-
-Original code and documentation are [MIT licensed](LICENSE). Keep copyright and license notices, including the [Three.js and Meshoptimizer notices](assets/THREE-LICENSE.txt). Private game deliverables, account assets and original soundtrack are excluded. External models, music and services have separate terms.
+Original skill code and documentation use the [MIT license](LICENSE). Keep the [third-party notices](assets/THREE-LICENSE.txt). The game, footage and stills remain subject to their own rights. The skill license grants no rights to reuse them in another project.

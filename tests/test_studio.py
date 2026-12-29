@@ -12,6 +12,7 @@ from PIL import Image,ImageDraw
 from factory import load,save,digest,verify,fingerprint
 from gate5 import form,grade,run_gate,certificate_report,adjudicate
 from genres import sample,GENRES
+from cinematic import compare,VISUAL,CHECKS
 from plan5 import plan,shots,starter,A,game_html
 from review_pack import prepare
 from tripo_handoff import audit
@@ -139,6 +140,59 @@ class Gate(unittest.TestCase):
         self.assertTrue(certificate_report(self.p,self.d,certificate)['passed'])
         del certificate['independent']
         with self.assertRaises(ValueError):certificate_report(self.p,self.d,certificate)
+    def cinematic_fixture(self,with_target=True):
+        if with_target:
+            im=Image.new('RGB',(480,270),'#183345')
+            ImageDraw.Draw(im).ellipse((20,40,290,245),fill='orange')
+            im.save(self.p/'art-target.png')
+        new=self.d.with_name(fingerprint(self.p,[],self.p/'score.mp3')+'-play-test')
+        if self.d!=new:self.d.rename(new)
+        self.d=new
+        save(new/'design.json',dict(reviewVersion=3))
+        compare(self.p,new)
+        save(new/'manifest.json',{str(f.relative_to(new)):digest(f) for f in new.rglob('*') if f.is_file() and f.name!='manifest.json'})
+        save(self.p/'candidate.json',dict(build=new.name))
+        save(self.p/'pipeline.json',dict(revision=new.name))
+        self.a=self.card('synthetic-A')
+        self.b=self.card('synthetic-B')
+        for r in (self.a,self.b):
+            r['cinematic']={k:r['reviewer']+' '+k for k in CHECKS}
+
+    def test_visual_floor_beats_high_average(self):
+        self.cinematic_fixture()
+        report=adjudicate(self.p,self.d,self.a,self.b)
+        self.assertTrue(report['passed'])
+        cert=dict(card=self.a,independent=self.b,report=report)
+        self.assertTrue(certificate_report(self.p,self.d,cert)['passed'])
+        for key in VISUAL:
+            bad=copy.deepcopy(self.b)
+            for row in bad['ratings'].values():row['score']=10
+            bad['ratings'][key]['score']=9.49
+            report=adjudicate(self.p,self.d,self.a,bad)
+            self.assertGreater(float(report['reviews'][1]['score']),9.5)
+            self.assertFalse(report['passed'])
+            self.assertIn(key,report['priorities'])
+
+    def test_reference_required_and_checked(self):
+        self.cinematic_fixture(False)
+        with self.assertRaisesRegex(ValueError,'Missing art target'):
+            adjudicate(self.p,self.d,self.a,self.b)
+        self.cinematic_fixture()
+        out=self.p.parent/'comparison'
+        prepare(self.p,out)
+        self.assertTrue((out/'review/art-review.jpg').is_file())
+        self.assertFalse((out/'review/art-target.png').exists())
+        self.assertEqual(set(load(out/'review/review.json')['cinematic']),set(CHECKS))
+        (self.p/'art-target.png').unlink()
+        with self.assertRaisesRegex(ValueError,'Changed inputs'):
+            adjudicate(self.p,self.d,self.a,self.b)
+
+    def test_observations_cannot_be_cloned(self):
+        self.cinematic_fixture()
+        for notes in ({},self.a['cinematic'],dict.fromkeys(CHECKS,'same')):
+            with self.assertRaisesRegex(ValueError,'cinematic observations'):
+                adjudicate(self.p,self.d,self.a,dict(self.b,cinematic=notes))
+
     def test_blind_packet(self):
         out=self.p.parent/'external'
         save(self.path,self.a)

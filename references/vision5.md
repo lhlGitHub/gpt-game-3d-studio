@@ -1,4 +1,4 @@
-# 5.1 实机画面检查与盲评
+# 实机画面检查与盲评
 
 需要 Python 3.9+、Pillow 10+、NumPy。视频检查另需 STUDIO_FFMPEG、系统 FFmpeg 或 imageio-ffmpeg。S 取实际技能目录，在游戏工程根目录运行。
 

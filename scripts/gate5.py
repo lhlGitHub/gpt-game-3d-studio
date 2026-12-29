@@ -3,6 +3,7 @@ from decimal import Decimal
 import json
 from pathlib import Path
 from studio import WEIGHTS
+from cinematic import CHECKS,VISUAL
 from vision5 import validate_evidence
 from factory import digest,verify,load,save,collect,fingerprint
 
@@ -18,9 +19,12 @@ def grade(rows):
     return total/100
 
 def form(d):
-    return {'build':d.name,'manifest':digest(d/'manifest.json'),'reviewer':'',
+    card={'build':d.name,'manifest':digest(d/'manifest.json'),'reviewer':'',
             'blockers':[],'warningReview':'','playerExperience':'','deliveryChecked':False,
             'ratings':{k:dict(weight=w,score=None,evidence=[],observation='',polish='') for k,w in WEIGHTS.items()}}
+    if load(d/'design.json').get('reviewVersion')==3:
+        card['cinematic']={key:'' for key in CHECKS}
+    return card
 
 def consider(project,d,review,check_inputs=True):
     rows=verify(d)
@@ -42,10 +46,22 @@ def consider(project,d,review,check_inputs=True):
     if not review['reviewer'].strip() or not review['playerExperience'].strip() or review['deliveryChecked'] is not True:
         raise ValueError('Missing play and delivery review')
     if not isinstance(review['blockers'],list) or review['blockers']:raise ValueError('Resolve blockers first')
-    v2=load(d/'design.json').get('reviewVersion')==2
+    version=load(d/'design.json').get('reviewVersion',1)
+    if version not in (1,2,3):raise ValueError('Unsupported review version')
+    v2=version>=2
     cards=review['ratings']
     score=grade(cards)
     media=set()
+    if version==3:
+        if 'art-review.jpg' not in rows:
+            raise ValueError('Missing art target. Add art-target.png to the project and rebuild.')
+        media.add(str(d/'art-review.jpg'))
+        notes=review.get('cinematic',{})
+        if not isinstance(notes,dict) or any(not isinstance(notes.get(k),str) or not notes[k].strip() for k in CHECKS):
+            raise ValueError('Complete the six cinematic observations')
+        if len({notes[k].strip().casefold() for k in CHECKS})!=len(CHECKS):
+            raise ValueError('Use distinct cinematic observations')
+
     for k,card in cards.items():
         files=card['evidence']
         if card['weight']!=WEIGHTS[k] or not card['observation'].strip() or (v2 and not card['polish'].strip()) or not files or not isinstance(files,list):
@@ -68,7 +84,8 @@ def consider(project,d,review,check_inputs=True):
         os.chdir(d)
         validate_evidence(sorted(media))
     finally:os.chdir(pwd)
-    return dict(build=d.name,score=str(score),minimum=str(MINIMUM),passed=score>=MINIMUM,
+    visual_ok=version!=3 or all(Decimal(str(cards[k]['score']))>=MINIMUM for k in VISUAL)
+    return dict(build=d.name,score=str(score),minimum=str(MINIMUM),passed=score>=MINIMUM and visual_ok,
                 subjective=True,priorities=sorted([k for k in WEIGHTS if cards[k]['score']<9.5],
                 key=lambda k:WEIGHTS[k]*(10-cards[k]['score']),reverse=True))
 
@@ -82,13 +99,16 @@ def adjudicate(project,d,primary,second,check_inputs=True):
         all(primary['ratings'][k]['observation'].strip()==second['ratings'][k]['observation'].strip() for k in WEIGHTS)):
         raise ValueError('Independent observations required')
     b=consider(project,d,second,check_inputs)
+    if load(d/'design.json').get('reviewVersion')==3 and all(
+            primary['cinematic'][k].strip().casefold()==second['cinematic'][k].strip().casefold() for k in CHECKS):
+        raise ValueError('Independent cinematic observations required')
     scores=[Decimal(r['score']) for r in (a,b)]
     return dict(build=d.name,score=str(min(scores)),minimum=str(MINIMUM),
                 passed=all(r['passed'] for r in (a,b)),subjective=True,
                 reviews=[a,b],priorities=list(dict.fromkeys(a['priorities']+b['priorities'])))
 
 def certificate_report(project,d,certificate):
-    if load(d/'design.json').get('reviewVersion')==2 or 'independent' in certificate:
+    if load(d/'design.json').get('reviewVersion') in (2,3) or 'independent' in certificate:
         report=adjudicate(project,d,certificate['card'],certificate.get('independent'),False)
     else:
         report=consider(project,d,certificate['card'],False)

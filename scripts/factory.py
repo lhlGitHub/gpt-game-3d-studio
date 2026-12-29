@@ -27,7 +27,7 @@ def arch(out,files):
         if z.testzip():raise ValueError('package integrity failure')
 def fingerprint(project,models,media):
     sources=[project/'brief.json',*sorted(A.rglob('*')),*sorted(TOOLS.glob('*.py')),*sorted(TOOLS.glob('*.mjs')),
-             *sorted((project/'src').glob('*')),media,project/'trailer.mp3',project/'assets5.sqlite3',*[p for role,p in models]]
+             *sorted((project/'src').glob('*')),media,project/'art-target.png',project/'trailer.mp3',project/'assets5.sqlite3',*[p for role,p in models]]
     return hashlib.sha256(json.dumps([(p.name,digest(p)) for p in sources if p.is_file() and not p.name.startswith('.')]).encode()).hexdigest()[:20]
 def verify(d):
     rows=load(d/'manifest.json')
@@ -95,7 +95,7 @@ def run(project,skipfilm,rerun):
             oracle=load(d/'plan.json')
         else:
             event('plan','running')
-            design=copy.deepcopy(brief);design['reviewVersion']=2
+            design=copy.deepcopy(brief);design['reviewVersion']=3
             oracle=plan(design,brief.get('repair',True))
             if not skipfilm:shots(oracle['routes'],seconds,brief.get('genre','sky'))  # Reject impossible edit timings before starting Chromium.
             for fix in queue.get('tuning',[]):design.update(fix)
@@ -138,6 +138,8 @@ def run(project,skipfilm,rerun):
             if design_height:=load(d/'design.json').get('filmHeight'):
                 if result['size']!=f'{design_height*16//9}x{design_height}':raise ValueError('wrong video dimensions')
         if fingerprint(project,collect(project,brief),media)!=sig.split('-')[0]:raise ValueError('input changed during build')
+        from cinematic import compare
+        compare(project,d)
         event('package','running')
         arch(d/'game.zip',{'index.html':d/'index.html','THREE-LICENSE.txt':A/'THREE-LICENSE.txt'})
         save(d/'manifest.json',{str(p.relative_to(d)):digest(p) for p in sorted(d.rglob('*')) if p.is_file() and p.name!='manifest.json'})

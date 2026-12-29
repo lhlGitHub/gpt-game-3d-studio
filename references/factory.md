@@ -1,4 +1,4 @@
-# 5.1 本地生产线
+# 6.0 本地生产线
 
 ## 谁做创意，谁执行
 
@@ -21,6 +21,8 @@ S="${CODEX_HOME:-$HOME/.codex}/skills/gpt-game-3d-studio"
 python3 "$S/scripts/studio.py" doctor
 python3 "$S/scripts/factory.py" init ./post
 ```
+
+制作正式作品时，先按[实机对照流程](cinematic.md)把目标图保存成 post/art-target.png。改动该文件会引发重建。生成的 art-review.jpg 只进入本地验收与复核包。没有目标图时允许试跑，正式验收会拒绝该版本。
 
 GPT 随后编辑 post/brief.json，保留原始 idea，写独立标题、每幕冲突和反馈，按玩法编地图。模板默认三幕。把需要替换的文件从技能 assets/sky 复制到 post/src，支持 shell.html、world.js、actors.js、play.js。不要直接改已安装的模板。按需把已授权原创音轨放在项目根目录 score.mp3，文件会随离线包传播。无音轨时预告静音。可另放仅用于成片的 trailer.mp3。由 Sound 创作时单独保留原音和续作文件，只将处理后的音乐放入包。素材见[外部模型](assets5.md)。
 

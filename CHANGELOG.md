@@ -1,5 +1,13 @@
 # GPT Game 3D Studio
 
+## 6.0.0 · Cinematic Edition
+
+- 以[《拾迹之旅》](https://tracebound.world/)为品质参考。首页提供试玩入口、实机预览和岸坡修复前后对照。基础场景移到技术示例。
+- 正式交付新增美术目标图、六项实机观察和七个视觉分项门槛。两位评审各项均须达到 9.5，原有总分和阻断检查同时生效。技术试跑可省略目标图。旧版已批准证书沿用旧规则。
+- 项目 art-target.png 参与构建指纹。自动生成 art-review.jpg 供本地对照，游戏 ZIP 不含评审材料。Tripo 继续作为可选集成。
+
+[Play Tracebound](https://tracebound.world/) and explore the production studies. New final builds require an art target, six independent observations per reviewer and a 9.5 floor for each of seven visual categories alongside the weighted score. Prototype runs still work without an art target.
+
 ## 5.1.0 · 2026-12-29
 
 ### 中文
