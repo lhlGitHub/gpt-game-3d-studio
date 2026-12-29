@@ -24,7 +24,7 @@ Use Git, Python 3.9+ with venv, Node.js 18+, npm and a WebGL 2 capable browser. 
 
 ```sh
 S="${CODEX_HOME:-$HOME/.codex}/skills/gpt-game-3d-studio"
-git clone --branch v5.1.0 --depth 1 https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
+git clone --branch main --depth 1 https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
 mkdir -p "$HOME/game-studio-work"
 cd "$HOME/game-studio-work"
 python3 "$S/scripts/setup_studio.py" --install
@@ -32,11 +32,11 @@ python3 "$S/scripts/setup_studio.py" --install
 python3 "$S/scripts/factory.py" create ./post --genre sky
 ```
 
-Already cloned? Save local changes, then run `git fetch origin tag v5.1.0` and `git switch --detach v5.1.0` inside the clone and skip the clone step. Restart Codex to pick up the skill. Run the scripts from the same work directory and activate the environment again in new shells.
+Already cloned? Save local changes, then run `git fetch origin main` and `git merge --ff-only FETCH_HEAD` inside the clone and skip the clone step. Restart Codex to pick up the skill. Run the scripts from the same work directory and activate the environment again in new shells.
 
 - **Play the candidate.** Follow `post/candidate.json` to `post/builds/<ID>/`. Open index.html locally. Find game.zip, trailer.mp4, shots.json, pilot.json and captures there. Trailers are silent unless you supply audio.
 - **Write a different game.** Replace `create ./post --genre sky` with `init ./mygame --genre garden`. Have GPT edit brief.json and project src, then use `python3 "$S/scripts/factory.py" run ./mygame`. Reuse run for existing projects. Add `--game-only` to skip filming. [Starters](references/scenarios.md) · [Build guide](references/factory.md) · [Custom games](references/director5.md)
-- **Bring in a hero model.** Connect Tripo MCP, confirm the budget, generate and export a GLB, check the handoff, then inspect scale and occlusion in play. Sky Post has preset model slots. Other games need integration code. All four starters work without cloud generation. [Asset guide](references/assets5.md)
+- **Bring in a hero model.** Use procedural geometry, a licensed asset, a Blender export or a compatible GLB from a tool you choose. Tripo MCP is optional, even for high-detail models. Check scale and occlusion in play. Sky Post has preset model slots. Other games need integration code. All four starters work without cloud generation. [Asset guide](references/assets5.md)
 - **Review before delivery.** Run `python3 "$S/scripts/review_pack.py" ./post ./peer-packet` to prepare a second review without disclosing the first score. Complete [both reviews](references/gate5.md) against the [nine criteria](references/quality.md), then run approve and verify. Each weighted score must reach **9.5/10** with no blockers. The scores are subjective. Software cannot establish reviewer independence.
 
 ## Production notes and license

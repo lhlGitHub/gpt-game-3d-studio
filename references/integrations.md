@@ -12,7 +12,7 @@
 | 真实建筑搭建动画 | threejs-architecture-effects | 只在确有结构生长、搭建或构造动画时用，记录每层承接关系及遮挡 |
 | 操作界面 | threejs-game-ui-designer | 分开检验游玩、暂停、操作提示、失败重开及窄屏安全区 |
 | 概念图 | threejs-image-generator | 借用构图、材质和输入规格，默认调用宿主 image_gen 生成和编辑。既有第三方生成器需要相应的用户选择 |
-| 三维 | threejs-3d-generator | 取用 references/threejs-integration.md 的 GLB 导入、根运动和解码规则。优先用下方 Tripo MCP，避免重复运行 API 脚本 |
+| 三维 | threejs-3d-generator | 取用 references/threejs-integration.md 的 GLB 导入、根运动和解码规则。按[模型来源](assets5.md)选择制作路径，支持本地完成全部建模 |
 | 音频 | threejs-audio-generator | 借用循环、音量分组、解码和浏览器接入方式。按宿主规则选择生成工具 |
 | 异常与慢帧 | threejs-debug-profiler | 区分加载、输入、CPU 提交、GPU 与帧回调。回放工具只测帧回调及就绪时间 |
 | 构建和浏览器测试 | threejs-qa-release | 复用 inspect-threejs-canvas.mjs 做像素与渲染统计，配合 replay.mjs 跑输入。交付前用 director 的 check_evidence.py 校验证据 |
@@ -28,7 +28,7 @@ python3 "$DIRECTOR/scripts/check_evidence.py" . --report artifacts/final-evidenc
 
 在当前工具目录按服务和动作查找，读取最新参数与授权条件再提交。不将密钥、固定账号或临时下载路径写进技能。浏览器测试和本地剪辑不依赖远程生成服务。
 
-- **Tripo MCP**。查找 tripo_ai 下的 tripo_list_model_assets、tripo_get_model_task、tripo_image_to_model 等。按[资产流程](story-art.md)上传、提交、查回和导出。刚接手项目先核对任务和模型归属。服务断开时保留资产清单与任务键，继续可逆的原型工作。已有连接时无需另配 CLI。若选择了 Tripo CLI，读取 tripo-3d 与 tripo-game-asset，按它们的参数和费用流程执行，避免两次计费。
-- **图像**。调用 image_gen 前查看现有目标图。保留用户指定的比例、材质、构图与一致性。生成结果进入资产清单，单体图经检查才发给建模服务。
+- **Tripo MCP（可选）**。仅在已选用此服务时查找 tripo_ai 下的 tripo_list_model_assets、tripo_get_model_task、tripo_image_to_model 等。按[资产流程](story-art.md)上传、提交、查回和导出。刚接手项目先核对任务和模型归属。服务断开时保留资产清单与任务键，按项目约定继续本地制作与验收。已有连接时无需另配 CLI。若选择了 Tripo CLI，读取 tripo-3d 与 tripo-game-asset，按它们的参数和费用流程执行，避免两次计费。
+- **图像**。调用 image_gen 前查看现有目标图。保留用户指定的比例、材质、构图与一致性。生成结果进入资产清单，仅在选用外部建模服务并获得上传授权后发送所需单体图。
 - **Sound**。先读取 audiogen:generate-audio，再按当前接口使用 sound_generate_audio、sound_get_audio_result。为环境、动作和原创配乐分别写用途、长度、强弱及转场位置。保留用户现有音乐创作方式。交互音效跟游戏事件，宣传片混音跟成片时间码。
 - **Vercel**。只有请求含部署才读取相关 Vercel 技能与 MCP。核对项目归属、目标环境和静态包，按授权使用 create_deployment，查询 get_deployment 及事件。先验证预期地址的主入口、深链、缓存和资源。不得自行改生产域名或公开分享。

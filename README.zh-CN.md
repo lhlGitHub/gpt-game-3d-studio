@@ -24,7 +24,7 @@
 
 ```sh
 S="${CODEX_HOME:-$HOME/.codex}/skills/gpt-game-3d-studio"
-git clone --branch v5.1.0 --depth 1 https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
+git clone --branch main --depth 1 https://github.com/lhlGitHub/gpt-game-3d-studio.git "$S"
 mkdir -p "$HOME/game-studio-work"
 cd "$HOME/game-studio-work"
 python3 "$S/scripts/setup_studio.py" --install
@@ -32,11 +32,11 @@ python3 "$S/scripts/setup_studio.py" --install
 python3 "$S/scripts/factory.py" create ./post --genre sky
 ```
 
-已有同名 Git 安装时，先确认本地改动已保存，再在该目录执行 `git fetch origin tag v5.1.0` 和 `git switch --detach v5.1.0`，跳过 clone。重新启动 Codex 后可用上方提示词。在同一工作目录中使用脚本，新终端需重新激活环境。
+已有同名 Git 安装时，先确认本地改动已保存，再在该目录执行 `git fetch origin main` 和 `git merge --ff-only FETCH_HEAD`，跳过 clone。重新启动 Codex 后可用上方提示词。在同一工作目录中使用脚本，新终端需重新激活环境。
 
 - **查看候选**　打开 `post/candidate.json` 所指的 `post/builds/<ID>/`。双击 index.html 试玩，查看 game.zip、trailer.mp4、shots.json、pilot.json 和 captures。未提供音轨时预告静音。
 - **改做自己的游戏**　用 `init ./mygame --genre garden` 代替上面的 `create ./post --genre sky`，让 GPT 改写 brief.json 和项目 src，再运行 `python3 "$S/scripts/factory.py" run ./mygame`。已有项目也用 run。单独验证玩法可加 `--game-only`。[生产与恢复](references/factory.md)
-- **用高精度模型**　连接 Tripo MCP，确认预算后生成并导出 GLB。核对来源、面数、纹理、比例与游戏内遮挡。空岛模板有预设模型插槽，其他模板需单独接入。无需云服务即可试跑四种模板。[素材工作流](references/assets5.md)
+- **选择模型来源**　可用程序化建模、已授权素材、Blender 或其他工具导出的兼容 GLB。高精度模型也可全程本地制作，Tripo MCP 仅为可选集成。核对来源、面数、纹理、比例与游戏内遮挡。空岛模板有预设模型插槽，其他模板需单独接入。无需云服务即可试跑四种模板。[素材工作流](references/assets5.md)
 - **正式交付**　用 `python3 "$S/scripts/review_pack.py" ./post ./peer-packet` 生成不含首评分数的复核材料。按[九项量表](references/quality.md)和[双评审规则](references/gate5.md)完成两份评审，依次执行 approve 和 verify。两人各自加权分都须达到 **9.5/10**，且不能存在阻断。脚本无法证明评审者身份或代替玩家判断。
 
 ## 复盘与许可

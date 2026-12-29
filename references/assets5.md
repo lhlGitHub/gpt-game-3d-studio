@@ -1,6 +1,14 @@
-# Tripo MCP 与本地三维资产队列
+# 选择模型来源与验收方式
 
-在项目根目录执行。S 指向当前加载的 gpt-game-3d-studio 技能。脚本只管理本地排队、占额、依赖和验收。真正的云端动作由 GPT 在宿主会话里调用已授权的 Tripo MCP。Python 不读取账号凭证，不会自行联网或扣费。
+同一场景可混用多种来源。先看游戏机位和动作需求，再选合适的制作方法。
+
+- **程序化建模**适合重复件、风格化角色和有独立转轴的机械结构。直接在项目 src 中实现，保持外部资产列表为空即可。无需 GLB、云账号或任务队列。
+- **已有模型和本地建模**可复用授权素材，或用 Blender 等工具制作角色、烘焙贴图与动画并导出 GLB。按下节导入，允许零积分预算。
+- **可选外部服务**按用户选择和授权范围使用。其他工具生成的兼容 GLB 同样走本地导入。内置云任务跟踪专用于 Tripo，仅在选用该服务时阅读对应章节。
+
+三种路径使用相同的[品质量表](quality.md)。在实际机位和近景检查轮廓、材质、接地、碰撞、动作与帧耗。合格的程序化模型可以直接作为正式资产。只有临时替代件才需要标注占位。
+
+在项目根目录执行以下命令。S 指向当前加载的 gpt-game-3d-studio 技能。脚本只管理本地排队、占额、依赖和验收。Python 不读取账号凭证，不会自行联网或扣费。
 
 ## 直接复用已有模型
 
@@ -10,7 +18,7 @@
 [{"role":"courier","file":"models/post.glb","animated":true,"faces":60000}]
 ```
 
-可用角色为 courier、letter、beacon，各一个。可带 sha256 固定文件版本。若需记录素材指纹，可改用队列本地导入。只用本地素材时 budget.credits 可为 0。
+空岛模板的预设插槽为 courier、letter、beacon，各一个。其他模板需在场景代码中接入。可带 sha256 固定文件版本。若需记录素材指纹，可改用队列本地导入。只用本地素材时 budget.credits 可为 0。
 
 ```sh
 asset5() { python3 "$S/scripts/assets5.py" --project . "$@"; }
@@ -21,9 +29,9 @@ asset5 status
 
 accept 会调用 inspect_glb.py，检查 GLB 容器、内嵌二进制、网格与实例化前的三角形总数（默认上限 300000），拒绝外链资源。--animated 要求蒙皮和内嵌动画通道。队列每次收集时重新核对文件摘要。检查不能替代引擎解码、运行时动作、足底与轴向复核。若文件使用压缩扩展，按实际加载器配置解码或改为支持的导出格式。
 
-## GPT 调用 Tripo 的交接点
+## 可选的 Tripo MCP 交接流程
 
-1. 用宿主查询当前 tripo_ai 工具定义。按[参考图流程](story-art.md)准备合法单体图。已连接就沿用现有连接。缺失时通过插件管理查找 Tripo AI 并完成必要的账户授权，未连接前仅排本地计划。用 threejs-3d-generator 的导入规范衔接 Three.js。若用户另选 Tripo CLI，请读 tripo-3d、tripo-game-asset，避免同一任务同时发给两个接口。
+1. 用宿主查询当前 tripo_ai 工具定义。按[参考图流程](story-art.md)准备合法单体图。已连接就沿用现有连接。若用户指定了 Tripo 且缺少连接，再通过插件管理查找服务并处理必要授权。用 threejs-3d-generator 的导入规范衔接 Three.js。若用户另选 Tripo CLI，请读 tripo-3d、tripo-game-asset，避免同一任务同时发给两个接口。
 2. 核对上传授权、生成操作和费用。brief.json 的 budget.credits 是项目累计本地预算上限，默认 0。budget.assetConcurrency 默认 1，实际并发还受服务限制。每一步用 --cost 声明已知的保守整数额度。成本不明不能按零处理。预算字段不等于付费授权或服务端限额。下面示例变量由宿主按实际情况提供，只有最终交付 GLB 的操作填 --role。
 
 ```sh
@@ -48,14 +56,14 @@ asset5 finish export-1 --charge "$EXPORT_ACTUAL" --result "$EXPORT_ID"
 asset5 accept export-1 models/post.glb
 ```
 
-## 中断、失败与替换
+## Tripo 任务的中断、失败与替换
 
 - 先运行 status 查看任务状态。重复声明同一 ID 和相同参数会复用记录。重复 reserve 返回 submit=false 时禁止再提交。reserved 表示已占额，响应丢失时按 creation_tool 和原键调用 tripo_get_model_task_by_idempotency_key。submitted 用已有任务 ID 继续轮询。不明成本继续占额，避免盲目重复付费。
 - 已明确失败时用 `asset5 fail make-1 --charge "$ACTUAL_COST" --result "$FAILURE_REASON"`。未发起任务只能按 0 结算。真实费用超额仍须如实记账。后续按剩余额度判断。新的生成意图需要新 ID。
 - 已完成但不合格的最终资产用 `asset5 retire export-1 --reason '骨骼朝向错误'` 留痕，已付费用保留。提交新 ID 替换。默认必选的角色缺失会阻止构建。--optional 可用于明确准许回退的角色。
 - assets5.sqlite3 保存任务及预算。与项目一起保留，排除在发布包之外。只记录非敏感引用，不保存密钥、临时下载链接或私有提示词。多项目与多个账号间的额度由宿主另行核对。
 
-## 5.1 实际导出核验
+## 5.1 可选集成验证示例
 
 一次测试资产走过 text_to_model、get_model_task、export_model、get_model_task、get_model_export、下载、GLB 检查、运行时解码和进塔实测。使用 HD 标准档，申请 12,000 面，导出 1,024 纹理。该样本是静态红顶塔。角色绑定、动作烘焙和重定向仍要单独验证。
 
